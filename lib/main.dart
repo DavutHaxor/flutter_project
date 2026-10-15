@@ -55,6 +55,13 @@ class AppColors {
   static Color get surface => dark ? _darkSurface : _lightSurface;
 }
 
+/// Physical pixel width to decode/cache banner images at, so we don't keep
+/// full-resolution bitmaps in memory while scrolling the feed.
+int bannerCacheWidth(BuildContext context) {
+  final media = MediaQuery.of(context);
+  return (media.size.width * media.devicePixelRatio).round();
+}
+
 class TechBlogApp extends StatefulWidget {
   const TechBlogApp({super.key});
 
@@ -427,6 +434,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updatePost(
+    String postId, {
+    required String title,
+    required String body,
+    required String category,
+    String? imageUrl,
+  }) async {
+    await supabase.from('posts').update({
+      'title': title,
+      'body': body,
+      'category': category,
+      'image_url': imageUrl,
+    }).eq('id', postId);
+    await loadPosts();
+  }
+
   Future<void> deleteAccount() async {
     await supabase.rpc('delete_user');
     await supabase.auth.signOut();
@@ -546,6 +569,9 @@ class PostCard extends StatelessWidget {
                   imageUrl: post.imageUrl ??
                       'https://picsum.photos/seed/${post.id}/1200/900',
                   fit: BoxFit.cover,
+                  memCacheWidth: bannerCacheWidth(context),
+                  maxWidthDiskCache: bannerCacheWidth(context),
+                  fadeInDuration: const Duration(milliseconds: 150),
                   placeholder: (_, _) =>
                       Container(color: AppColors.slate200),
                   errorWidget: (_, _, _) =>
@@ -716,14 +742,17 @@ class PostReaderPage extends StatefulWidget {
 }
 
 class _PostReaderPageState extends State<PostReaderPage> {
-  late Post _post;
-
   @override
   void initState() {
     super.initState();
-    _post = widget.post;
     appState.addListener(_refresh);
   }
+
+  /// Resolve the live post so edits are reflected here immediately.
+  Post get _post => appState.posts.firstWhere(
+        (p) => p.id == widget.post.id,
+        orElse: () => widget.post,
+      );
 
   @override
   void dispose() {
@@ -784,11 +813,20 @@ class _PostReaderPageState extends State<PostReaderPage> {
         elevation: 0,
         foregroundColor: AppColors.slate900,
         actions: [
-          if (_isOwner)
+          if (_isOwner) ...[
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => WritePostPage(post: _post),
+                ),
+              ),
+            ),
             IconButton(
               icon: const Icon(Icons.delete_outline, color: Colors.red),
               onPressed: _delete,
             ),
+          ],
         ],
       ),
       body: ListView(
@@ -801,6 +839,9 @@ class _PostReaderPageState extends State<PostReaderPage> {
             height: 260,
             width: double.infinity,
             fit: BoxFit.cover,
+            memCacheWidth: bannerCacheWidth(context),
+            maxWidthDiskCache: bannerCacheWidth(context),
+            fadeInDuration: const Duration(milliseconds: 150),
             placeholder: (_, _) => Container(
                 height: 260, color: AppColors.slate200),
             errorWidget: (_, _, _) => Container(
@@ -941,7 +982,9 @@ class _PostReaderPageState extends State<PostReaderPage> {
 // ✍️ WRITE POST PAGE — full screen
 // ============================================================
 class WritePostPage extends StatefulWidget {
-  const WritePostPage({super.key});
+  /// The post to edit, or null to create a new one.
+  final Post? post;
+  const WritePostPage({super.key, this.post});
   @override
   State<WritePostPage> createState() => _WritePostPageState();
 }
@@ -952,6 +995,20 @@ class _WritePostPageState extends State<WritePostPage> {
   final _imageUrl = TextEditingController();
   String _category = 'web';
   bool _saving = false;
+
+  bool get _isEditing => widget.post != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final post = widget.post;
+    if (post != null) {
+      _title.text = post.title;
+      _body.text = post.body;
+      _imageUrl.text = post.imageUrl ?? '';
+      _category = post.category;
+    }
+  }
 
   @override
   void dispose() {
@@ -970,16 +1027,27 @@ class _WritePostPageState extends State<WritePostPage> {
     }
     setState(() => _saving = true);
     try {
-      await supabase.from('posts').insert({
-        'title': _title.text.trim(),
-        'body': _body.text.trim(),
-        'category': _category,
-        'image_url':
-            _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
-        'author_id': appState.user!.id,
-        'author_name': appState.username ?? 'Anonymous',
-      });
-      await appState.loadPosts();
+      final imageUrl =
+          _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim();
+      if (_isEditing) {
+        await appState.updatePost(
+          widget.post!.id,
+          title: _title.text.trim(),
+          body: _body.text.trim(),
+          category: _category,
+          imageUrl: imageUrl,
+        );
+      } else {
+        await supabase.from('posts').insert({
+          'title': _title.text.trim(),
+          'body': _body.text.trim(),
+          'category': _category,
+          'image_url': imageUrl,
+          'author_id': appState.user!.id,
+          'author_name': appState.username ?? 'Anonymous',
+        });
+        await appState.loadPosts();
+      }
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
@@ -1000,8 +1068,8 @@ class _WritePostPageState extends State<WritePostPage> {
         backgroundColor: AppColors.surface,
         elevation: 0,
         foregroundColor: AppColors.slate900,
-        title: const Text('New Post',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(_isEditing ? 'Edit Post' : 'New Post',
+            style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           TextButton(
             onPressed: _saving ? null : _publish,
@@ -1011,8 +1079,8 @@ class _WritePostPageState extends State<WritePostPage> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Publish',
-                    style: TextStyle(
+                : Text(_isEditing ? 'Save' : 'Publish',
+                    style: const TextStyle(
                         color: AppColors.indigo,
                         fontWeight: FontWeight.bold)),
           ),
