@@ -27,9 +27,12 @@ migrate_working_dir/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+# Flutter's build output folder is "build/" (the ".build/" above is a
+# separate legacy entry from the template and is not the Flutter output).
 /build/
 /coverage/
 
@@ -39,10 +42,13 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Android / Gradle build artifacts and caches
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+/android/app/build/
+/android/.kotlin/
 
 # Widget Preview related
 .widget_preview/
