@@ -309,6 +309,7 @@ class AppState extends ChangeNotifier {
   static const _themeKey = 'theme_mode';
 
   bool get isWriter => role == 'writer' || role == 'admin';
+  bool get isAdmin => role == 'admin';
   bool get isLoggedIn => user != null;
 
   /// Effective dark state: an explicit Light/Dark choice wins, otherwise
@@ -765,6 +766,9 @@ class _PostReaderPageState extends State<PostReaderPage> {
   bool get _isOwner =>
       appState.user?.id != null && appState.user!.id == _post.authorId;
 
+  /// Authors manage their own posts; admins can manage any post.
+  bool get _canManage => _isOwner || appState.isAdmin;
+
   Future<void> _delete() async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -813,7 +817,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
         elevation: 0,
         foregroundColor: AppColors.slate900,
         actions: [
-          if (_isOwner) ...[
+          if (_canManage) ...[
             IconButton(
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => Navigator.of(context).push(
