@@ -1,18 +1,31 @@
-# flutter_application_1
+# TechBlog
 
-A new Flutter project.
+A small Flutter tech-blog reader/editor app. The whole UI lives in
+`lib/main.dart`.
 
-## Getting Started
+## Features
+- News feed of posts as image cards, with likes
+- Categories tab with per-category filtering
+- Auth (Supabase) + profile; writers/admins can create & delete posts
+- Light/dark theme: **System / Light / Dark**, remembered across restarts
 
-This project is a starting point for a Flutter application.
+## Stack
+- Flutter (`environment.sdk: ^3.13.4`), Material 3
+- `supabase_flutter` — auth + `posts` / `likes` / `profiles` data
+- `cached_network_image`, `intl`, `shared_preferences`
 
-A few resources to get you started if this is your first Flutter project:
+## Setup
+Uses [FVM](https://fvm.app). Supabase URL/key are constants at the top of
+`lib/main.dart`.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```sh
+fvm flutter pub get
+fvm flutter run          # debug on a connected device/emulator
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-
+## Build / test
+```sh
+fvm flutter analyze              # lint
+fvm flutter test                 # unit tests
+fvm flutter build apk --release  # Android APK
+```
