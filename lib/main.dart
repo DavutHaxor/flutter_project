@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ============================================================
 // 🔑 CONFIG
@@ -13,7 +14,8 @@ final supabase = Supabase.instance.client;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
+  await appState.initTheme();
   runApp(const TechBlogApp());
 }
 
@@ -22,32 +24,122 @@ Future<void> main() async {
 // ============================================================
 class AppColors {
   static const indigo = Color(0xFF4F46E5);
-  static const slate50 = Color(0xFFF8FAFC);
-  static const slate100 = Color(0xFFF1F5F9);
-  static const slate200 = Color(0xFFE2E8F0);
-  static const slate400 = Color(0xFF94A3B8);
-  static const slate600 = Color(0xFF475569);
-  static const slate900 = Color(0xFF0F172A);
+
+  // Toggled at build time from AppState.isDark.
+  static bool dark = false;
+
+  // Light palette.
+  static const _lightSlate50 = Color(0xFFF8FAFC);
+  static const _lightSlate100 = Color(0xFFF1F5F9);
+  static const _lightSlate200 = Color(0xFFE2E8F0);
+  static const _lightSlate400 = Color(0xFF94A3B8);
+  static const _lightSlate600 = Color(0xFF475569);
+  static const _lightSlate900 = Color(0xFF0F172A);
+  static const _lightSurface = Color(0xFFFFFFFF);
+
+  // Dark palette.
+  static const _darkSlate50 = Color(0xFF0B1220);
+  static const _darkSlate100 = Color(0xFF111827);
+  static const _darkSlate200 = Color(0xFF1F2937);
+  static const _darkSlate400 = Color(0xFF94A3B8);
+  static const _darkSlate600 = Color(0xFFCBD5E1);
+  static const _darkSlate900 = Color(0xFFF1F5F9);
+  static const _darkSurface = Color(0xFF111827);
+
+  static Color get slate50 => dark ? _darkSlate50 : _lightSlate50;
+  static Color get slate100 => dark ? _darkSlate100 : _lightSlate100;
+  static Color get slate200 => dark ? _darkSlate200 : _lightSlate200;
+  static Color get slate400 => dark ? _darkSlate400 : _lightSlate400;
+  static Color get slate600 => dark ? _darkSlate600 : _lightSlate600;
+  static Color get slate900 => dark ? _darkSlate900 : _lightSlate900;
+  static Color get surface => dark ? _darkSurface : _lightSurface;
 }
 
-class TechBlogApp extends StatelessWidget {
+class TechBlogApp extends StatefulWidget {
   const TechBlogApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'TechBlog',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
+  State<TechBlogApp> createState() => _TechBlogAppState();
+}
+
+class _TechBlogAppState extends State<TechBlogApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    appState.setPlatformBrightness(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    appState.setPlatformBrightness(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
+  }
+
+  ThemeData _theme(Brightness brightness) => ThemeData(
         useMaterial3: true,
+        brightness: brightness,
         scaffoldBackgroundColor: AppColors.slate50,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.indigo,
-          brightness: Brightness.light,
+          brightness: brightness,
+        ),
+        appBarTheme: AppBarTheme(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.slate900,
+          elevation: 0,
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          indicatorColor: AppColors.indigo.withValues(alpha: 0.16),
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              size: 24,
+              color: states.contains(WidgetState.selected)
+                  ? AppColors.indigo
+                  : AppColors.slate400,
+            ),
+          ),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: states.contains(WidgetState.selected)
+                  ? AppColors.indigo
+                  : AppColors.slate400,
+            ),
+          ),
         ),
         fontFamily: 'Roboto',
-      ),
-      home: const RootShell(),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: appState,
+      builder: (context, _) {
+        AppColors.dark = appState.isDark;
+        return MaterialApp(
+          title: 'TechBlog',
+          debugShowCheckedModeBanner: false,
+          theme: _theme(Brightness.light),
+          darkTheme: _theme(Brightness.dark),
+          themeMode: appState.themeMode,
+          home: const RootShell(),
+        );
+      },
     );
   }
 }
@@ -71,40 +163,48 @@ class _RootShellState extends State<RootShell> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    appState.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    appState.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.95),
-          border: const Border(top: BorderSide(color: AppColors.slate200)),
+          color: AppColors.surface.withValues(alpha: 0.95),
+          border: Border(top: BorderSide(color: AppColors.slate200)),
         ),
         child: SafeArea(
           top: false,
-          child: BottomNavigationBar(
-            currentIndex: _index,
-            onTap: (i) => setState(() => _index = i),
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            selectedItemColor: AppColors.indigo,
-            unselectedItemColor: AppColors.slate400,
-            selectedFontSize: 11,
-            unselectedFontSize: 11,
-            items: const [
-              BottomNavigationBarItem(
+          child: NavigationBar(
+            height: 64,
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: const [
+              NavigationDestination(
                 icon: Icon(Icons.article_outlined),
-                activeIcon: Icon(Icons.article),
+                selectedIcon: Icon(Icons.article),
                 label: 'News',
               ),
-              BottomNavigationBarItem(
+              NavigationDestination(
                 icon: Icon(Icons.grid_view_outlined),
-                activeIcon: Icon(Icons.grid_view),
+                selectedIcon: Icon(Icons.grid_view),
                 label: 'Categories',
               ),
-              BottomNavigationBarItem(
+              NavigationDestination(
                 icon: Icon(Icons.person_outline),
-                activeIcon: Icon(Icons.person),
+                selectedIcon: Icon(Icons.person),
                 label: 'Profile',
               ),
             ],
@@ -178,8 +278,55 @@ class AppState extends ChangeNotifier {
   String? role;
   bool loading = true;
 
+  ThemeMode themeMode = ThemeMode.system;
+  bool _platformDark = false;
+
+  static const _themeKey = 'theme_mode';
+
   bool get isWriter => role == 'writer' || role == 'admin';
   bool get isLoggedIn => user != null;
+
+  /// Effective dark state: an explicit Light/Dark choice wins, otherwise
+  /// the current platform (system) brightness decides.
+  bool get isDark =>
+      themeMode == ThemeMode.dark ||
+      (themeMode == ThemeMode.system && _platformDark);
+
+  /// Loads the persisted theme choice. Called once during startup.
+  Future<void> initTheme() async {
+    _platformDark = WidgetsBinding
+            .instance.platformDispatcher.platformBrightness ==
+        Brightness.dark;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_themeKey);
+    if (saved != null) {
+      themeMode = ThemeMode.values.firstWhere(
+        (m) => m.name == saved,
+        orElse: () => ThemeMode.system,
+      );
+    }
+    AppColors.dark = isDark;
+    notifyListeners();
+  }
+
+  /// Applies and persists a theme choice.
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (themeMode == mode) return;
+    themeMode = mode;
+    AppColors.dark = isDark;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_themeKey, mode.name);
+  }
+
+  /// Keeps the effective theme in sync with system brightness changes.
+  void setPlatformBrightness(Brightness brightness) {
+    final platformDark = brightness == Brightness.dark;
+    if (_platformDark == platformDark) return;
+    _platformDark = platformDark;
+    AppColors.dark = isDark;
+    notifyListeners();
+  }
 
   Future<void> loadPosts() async {
     loading = true;
@@ -327,8 +474,8 @@ class _NewsTabState extends State<NewsTab> {
               onRefresh: appState.loadPosts,
               child: appState.posts.isEmpty
                   ? ListView(
-                      children: const [
-                        SizedBox(height: 200),
+                      children: [
+                        const SizedBox(height: 200),
                         Center(
                           child: Text('No posts yet.',
                               style: TextStyle(color: AppColors.slate400)),
@@ -373,9 +520,9 @@ class PostCard extends StatelessWidget {
                   imageUrl: post.imageUrl ??
                       'https://picsum.photos/seed/${post.id}/1200/900',
                   fit: BoxFit.cover,
-                  placeholder: (_, __) =>
+                  placeholder: (_, _) =>
                       Container(color: AppColors.slate200),
-                  errorWidget: (_, __, ___) =>
+                  errorWidget: (_, _, _) =>
                       Container(color: AppColors.slate200),
                 ),
               ),
@@ -410,7 +557,7 @@ class PostCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.35),
+                      color: Colors.black.withValues(alpha: 0.35),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -503,7 +650,7 @@ class AuthorChip extends StatelessWidget {
             height: 26,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.indigo.withOpacity(0.9),
+              color: AppColors.indigo.withValues(alpha: 0.9),
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white24, width: 1.5),
             ),
@@ -605,9 +752,9 @@ class _PostReaderPageState extends State<PostReaderPage> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         foregroundColor: AppColors.slate900,
         actions: [
@@ -628,9 +775,9 @@ class _PostReaderPageState extends State<PostReaderPage> {
             height: 260,
             width: double.infinity,
             fit: BoxFit.cover,
-            placeholder: (_, __) => Container(
+            placeholder: (_, _) => Container(
                 height: 260, color: AppColors.slate200),
-            errorWidget: (_, __, ___) => Container(
+            errorWidget: (_, _, _) => Container(
                 height: 260, color: AppColors.slate200),
           ),
           Padding(
@@ -643,7 +790,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.indigo.withOpacity(0.1),
+                    color: AppColors.indigo.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -659,7 +806,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                 // title
                 Text(
                   _post.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                     height: 1.25,
@@ -716,7 +863,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                               Text(
                                 DateFormat('MMM d, y')
                                     .format(_post.createdAt),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.slate400,
                                 ),
@@ -749,7 +896,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                 // body
                 Text(
                   _post.body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     height: 1.6,
                     color: AppColors.slate900,
@@ -822,9 +969,9 @@ class _WritePostPageState extends State<WritePostPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         foregroundColor: AppColors.slate900,
         title: const Text('New Post',
@@ -882,7 +1029,7 @@ class _WritePostPageState extends State<WritePostPage> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: _category,
+            initialValue: _category,
             decoration: const InputDecoration(
               labelText: 'Category',
               border: OutlineInputBorder(),
@@ -947,7 +1094,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         foregroundColor: AppColors.slate900,
         title: const Text('Author'),
@@ -961,11 +1108,11 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.04),
+                        color: Colors.black.withValues(alpha: 0.04),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -1007,7 +1154,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                             const SizedBox(height: 2),
                             Text(
                               '${_authorPosts.length} post${_authorPosts.length == 1 ? "" : "s"}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 color: AppColors.slate400,
                               ),
@@ -1024,8 +1171,8 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                         fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 10),
                 if (_authorPosts.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 30),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 30),
                     child: Center(
                       child: Text('No posts yet.',
                           style: TextStyle(color: AppColors.slate400)),
@@ -1106,11 +1253,11 @@ class _CategoriesTabState extends State<CategoriesTab> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
+                  color: Colors.black.withValues(alpha: 0.04),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -1125,7 +1272,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
                     style: const TextStyle(
                         fontWeight: FontWeight.w600, fontSize: 14)),
                 Text('$count posts',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11, color: AppColors.slate400)),
               ],
             ),
@@ -1139,7 +1286,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
     final filtered =
         appState.posts.where((p) => p.category == _selected).toList();
     if (filtered.isEmpty) {
-      return const Center(
+      return Center(
         child: Text('No posts in this category yet.',
             style: TextStyle(color: AppColors.slate400)),
       );
@@ -1280,7 +1427,55 @@ class _ProfileTabState extends State<ProfileTab> {
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: _topBar(title: 'Profile'),
-      body: appState.user == null ? _signedOut() : _signedIn(),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.brightness_6,
+                          size: 18, color: AppColors.indigo),
+                      const SizedBox(width: 8),
+                      Text('Appearance',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              color: AppColors.slate900)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                          value: ThemeMode.system, label: Text('System')),
+                      ButtonSegment(
+                          value: ThemeMode.light, label: Text('Light')),
+                      ButtonSegment(
+                          value: ThemeMode.dark, label: Text('Dark')),
+                    ],
+                    selected: {appState.themeMode},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) =>
+                        appState.setThemeMode(selection.first),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: appState.user == null ? _signedOut() : _signedIn(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1291,11 +1486,11 @@ class _ProfileTabState extends State<ProfileTab> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -1308,7 +1503,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   style:
                       TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Sign in to like posts and follow authors.',
                 style: TextStyle(fontSize: 13, color: AppColors.slate600),
               ),
@@ -1376,11 +1571,11 @@ class _ProfileTabState extends State<ProfileTab> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -1393,7 +1588,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 height: 54,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.indigo.withOpacity(0.12),
+                  color: AppColors.indigo.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -1418,7 +1613,7 @@ class _ProfileTabState extends State<ProfileTab> {
                     Text(
                       appState.user?.email ?? '',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12, color: AppColors.slate400),
                     ),
                     const SizedBox(height: 2),
@@ -1427,7 +1622,7 @@ class _ProfileTabState extends State<ProfileTab> {
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: appState.isWriter
-                            ? AppColors.indigo.withOpacity(0.12)
+                            ? AppColors.indigo.withValues(alpha: 0.12)
                             : AppColors.slate200,
                         borderRadius: BorderRadius.circular(6),
                       ),
@@ -1461,7 +1656,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 fontSize: 15, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         if (liked.isEmpty)
-          const Text('No liked posts yet.',
+          Text('No liked posts yet.',
               style: TextStyle(fontSize: 13, color: AppColors.slate400))
         else
           ...liked.map((p) => PostCard(post: p)),
@@ -1470,16 +1665,16 @@ class _ProfileTabState extends State<ProfileTab> {
         const Text('✍️ Favourite Authors',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
-        const Text('No favourite authors yet.',
+        Text('No favourite authors yet.',
             style: TextStyle(fontSize: 13, color: AppColors.slate400)),
 
         const SizedBox(height: 24),
         // delete account
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.red.withOpacity(0.2)),
+            border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
           ),
           child: ListTile(
             leading:
@@ -1505,7 +1700,7 @@ class _ProfileTabState extends State<ProfileTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12,
                   color: AppColors.slate600,
                   fontWeight: FontWeight.w500)),
@@ -1521,11 +1716,11 @@ class _ProfileTabState extends State<ProfileTab> {
                   horizontal: 14, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.slate200),
+                borderSide: BorderSide(color: AppColors.slate200),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.slate200),
+                borderSide: BorderSide(color: AppColors.slate200),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -1546,18 +1741,18 @@ PreferredSizeWidget _topBar({String? title, Widget? leading}) {
   return AppBar(
     elevation: 0,
     scrolledUnderElevation: 0.5,
-    backgroundColor: Colors.white.withOpacity(0.95),
+    backgroundColor: AppColors.surface.withValues(alpha: 0.95),
     foregroundColor: AppColors.slate900,
     leading: leading,
     titleSpacing: leading == null ? 16 : 0,
     title: title == null
         ? RichText(
-            text: const TextSpan(
+            text: TextSpan(
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.slate900),
-              children: [
+              children: const [
                 TextSpan(text: 'Tech'),
                 TextSpan(
                     text: 'Blog', style: TextStyle(color: AppColors.indigo)),

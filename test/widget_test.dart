@@ -1,30 +1,43 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+// Unit tests for the app's theme handling.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_application_1/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('AppColors', () {
+    tearDown(() => AppColors.dark = false);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('exposes distinct light and dark palettes', () {
+      AppColors.dark = false;
+      final lightBackground = AppColors.slate50;
+      final lightSurface = AppColors.surface;
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      AppColors.dark = true;
+      expect(AppColors.slate50, isNot(equals(lightBackground)));
+      expect(AppColors.surface, isNot(equals(lightSurface)));
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    test('brand color is constant across themes', () {
+      AppColors.dark = false;
+      final light = AppColors.indigo;
+      AppColors.dark = true;
+      expect(AppColors.indigo, equals(light));
+    });
+  });
+
+  group('AppState.themeMode', () {
+    test('light and dark are explicit; system falls back to brightness', () {
+      final state = AppState();
+
+      state.themeMode = ThemeMode.light;
+      expect(state.isDark, isFalse);
+
+      state.themeMode = ThemeMode.dark;
+      expect(state.isDark, isTrue);
+
+      state.themeMode = ThemeMode.system;
+      expect(state.isDark, isFalse); // platform defaults to light in tests
+    });
   });
 }
