@@ -15,17 +15,16 @@ A small Flutter tech-blog reader/editor app. The whole UI lives in
 - `cached_network_image`, `intl`, `shared_preferences`
 
 ## Setup
-Uses [FVM](https://fvm.app). Supabase URL/key are constants at the top of
-`lib/main.dart`.
+Supabase URL/key are constants at the top of `lib/main.dart`.
 
 ```sh
-fvm flutter pub get
-fvm flutter run          # debug on a connected device/emulator
+flutter pub get
+flutter run              # debug on a connected device/emulator
 ```
 
 ## Build / test
 ```sh
-fvm flutter analyze              # lint
-fvm flutter test                 # unit tests
-fvm flutter build apk --release  # Android APK
+flutter analyze              # lint
+flutter test                 # unit tests
+flutter build apk --release  # Android APK
 ```
