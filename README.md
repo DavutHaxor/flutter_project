@@ -1,7 +1,7 @@
 # TechBlog
 
-A small Flutter tech-blog reader/editor app. The whole UI lives in
-`lib/main.dart`.
+A small Flutter tech-blog reader/editor app, organized into feature modules
+(see **Project structure** below).
 
 ## Features
 - News feed of posts as image cards, with likes
@@ -13,6 +13,43 @@ A small Flutter tech-blog reader/editor app. The whole UI lives in
 - Flutter (`environment.sdk: ^3.13.4`), Material 3
 - `supabase_flutter` — auth + `posts` / `likes` / `profiles` data
 - `cached_network_image`, `intl`, `shared_preferences`
+
+## Project structure
+The app is split into a shared `core` layer, a state layer, and one folder
+per feature. UI never talks to Supabase directly — it goes through a feature's
+repository.
+
+```
+lib/
+├── main.dart                     # entry point: init Supabase + run app
+├── app.dart                      # TechBlogApp root (MaterialApp + theme)
+├── core/                         # cross-cutting, feature-agnostic code
+│   ├── config/supabase_config.dart
+│   ├── theme/app_colors.dart
+│   ├── theme/app_theme.dart
+│   ├── utils/image_cache.dart
+│   └── widgets/                  # shared widgets (AuthorChip, top bar)
+├── state/app_state.dart          # AppState (ChangeNotifier) + global instance
+└── features/
+    ├── shell/                    # bottom-nav scaffold
+    ├── posts/                    # news feed, reader, editor, author page
+    │   ├── models/               # Post
+    │   ├── data/                 # PostRepository (posts + likes)
+    │   └── presentation/
+    ├── categories/               # category grid + filtering
+    │   ├── models/               # Category + categories list
+    │   └── presentation/
+    └── auth/                     # sign in/up, profile, delete account
+        ├── data/                 # AuthRepository
+        └── presentation/
+```
+
+Conventions:
+- **Models** are plain data classes with a `fromMap` factory.
+- **Data** holds one repository per feature; all Supabase calls live here.
+- **State** (`AppState`) depends on repositories via constructor injection, so
+  it can be unit-tested with fakes.
+- **Presentation** holds pages/widgets; it reads/writes through `appState`.
 
 ## Setup
 Supabase URL/key are constants at the top of `lib/main.dart`.

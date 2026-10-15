@@ -1,0 +1,439 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_top_bar.dart';
+import '../../../state/app_state.dart';
+import '../../posts/presentation/widgets/post_card.dart';
+
+// ============================================================
+// 👤 PROFILE TAB
+// ============================================================
+class ProfileTab extends StatefulWidget {
+  const ProfileTab({super.key});
+  @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  final _username = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  String? _msg;
+  bool _isError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    appState.addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      appState.syncCurrentUser();
+    });
+  }
+
+  @override
+  void dispose() {
+    appState.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() => setState(() {});
+
+  Future<void> _signIn() async {
+    try {
+      await appState.signIn(
+        email: _email.text.trim(),
+        password: _password.text.trim(),
+      );
+      setState(() {
+        _msg = null;
+        _isError = false;
+      });
+    } on AuthException catch (e) {
+      setState(() {
+        _msg = e.message;
+        _isError = true;
+      });
+    }
+  }
+
+  Future<void> _signUp() async {
+    if (_username.text.trim().isEmpty) {
+      setState(() {
+        _msg = 'Pick a username.';
+        _isError = true;
+      });
+      return;
+    }
+    try {
+      await appState.signUp(
+        email: _email.text.trim(),
+        password: _password.text.trim(),
+        username: _username.text.trim(),
+      );
+      setState(() {
+        _msg = 'Account created!';
+        _isError = false;
+      });
+    } on AuthException catch (e) {
+      setState(() {
+        _msg = e.message;
+        _isError = true;
+      });
+    }
+  }
+
+  Future<void> _logout() async {
+    await appState.logout();
+    setState(() {
+      _msg = null;
+      _isError = false;
+    });
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete account?'),
+        content: const Text(
+            'This will permanently delete your account, posts, and likes.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete',
+                style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await appState.deleteAccount();
+      setState(() {
+        _msg = 'Account deleted.';
+        _isError = false;
+      });
+    } catch (e) {
+      setState(() {
+        _msg = 'Failed: $e';
+        _isError = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.slate50,
+      appBar: techBlogTopBar(title: 'Profile'),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.brightness_6,
+                          size: 18, color: AppColors.indigo),
+                      const SizedBox(width: 8),
+                      Text('Appearance',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              color: AppColors.slate900)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                          value: ThemeMode.system, label: Text('System')),
+                      ButtonSegment(
+                          value: ThemeMode.light, label: Text('Light')),
+                      ButtonSegment(
+                          value: ThemeMode.dark, label: Text('Dark')),
+                    ],
+                    selected: {appState.themeMode},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) =>
+                        appState.setThemeMode(selection.first),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: appState.user == null ? _signedOut() : _signedIn(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _signedOut() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Welcome',
+                  style:
+                      TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(
+                'Sign in to like posts and follow authors.',
+                style: TextStyle(fontSize: 13, color: AppColors.slate600),
+              ),
+              const SizedBox(height: 20),
+              _field('Username', _username, hint: 'techlover'),
+              _field('Email', _email, keyboard: TextInputType.emailAddress),
+              _field('Password', _password, obscure: true),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.indigo,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: _signIn,
+                  child: const Text('Sign In'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: _signUp,
+                  child: const Text('Create Account'),
+                ),
+              ),
+              if (_msg != null) ...[
+                const SizedBox(height: 12),
+                Center(
+                  child: Text(
+                    _msg!,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: _isError ? Colors.red : Colors.green,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _signedIn() {
+    // ✅ FIX: liked posts come from posts list, filtered by likedIds
+    final liked = appState.posts
+        .where((p) => appState.likedIds.contains(p.id))
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.indigo.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  (appState.username ?? 'U')[0].toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.indigo,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appState.username ?? 'user',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 15),
+                    ),
+                    Text(
+                      appState.user?.email ?? '',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.slate400),
+                    ),
+                    const SizedBox(height: 2),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: appState.isWriter
+                            ? AppColors.indigo.withValues(alpha: 0.12)
+                            : AppColors.slate200,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        appState.role ?? 'reader',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          color: appState.isWriter
+                              ? AppColors.indigo
+                              : AppColors.slate600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: _logout,
+                child: const Text('Logout',
+                    style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+        Text('❤️ Liked Posts (${liked.length})',
+            style: const TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        if (liked.isEmpty)
+          Text('No liked posts yet.',
+              style: TextStyle(fontSize: 13, color: AppColors.slate400))
+        else
+          ...liked.map((p) => PostCard(post: p)),
+
+        const SizedBox(height: 24),
+        const Text('✍️ Favourite Authors',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        Text('No favourite authors yet.',
+            style: TextStyle(fontSize: 13, color: AppColors.slate400)),
+
+        const SizedBox(height: 24),
+        // delete account
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
+          ),
+          child: ListTile(
+            leading:
+                const Icon(Icons.delete_forever, color: Colors.red),
+            title: const Text('Delete Account',
+                style: TextStyle(
+                    color: Colors.red, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+                'Permanently remove your account and data',
+                style: TextStyle(fontSize: 11)),
+            onTap: _deleteAccount,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _field(String label, TextEditingController c,
+      {String? hint, bool obscure = false, TextInputType? keyboard}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.slate600,
+                  fontWeight: FontWeight.w500)),
+          const SizedBox(height: 4),
+          TextField(
+            controller: c,
+            obscureText: obscure,
+            keyboardType: keyboard,
+            decoration: InputDecoration(
+              hintText: hint,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.slate200),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.slate200),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.indigo),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
