@@ -1,0 +1,279 @@
+========================================================================
+TechBlog - Architecture & Database Notes
+========================================================================
+Last updated: 2026-10-15
+Refactor branch: refactor/modular-structure (commit 03b6946)
+Package name: TechBlog   (lint suggests lower_case, e.g. techblog)
+
+This document describes how the app is organized into modules, the rules
+each layer follows, and the (code-inferred) Supabase schema.
+
+
+------------------------------------------------------------------------
+1. OVERVIEW
+------------------------------------------------------------------------
+TechBlog is a small Flutter tech-blog reader/editor. It used to be one
+~1870-line lib/main.dart. It is now split feature-first:
+
+  - A shared "core" layer (config, theme, utils, shared widgets).
+  - A "state" layer holding AppState (a ChangeNotifier).
+  - One folder per feature; each feature owns its models, data
+    (repository) and presentation (pages/widgets).
+
+Guiding principles:
+  - UI never talks to Supabase directly. It goes through AppState,
+    which delegates to a feature repository.
+  - A repository is the ONLY place that touches the Supabase SDK.
+  - Dependencies point inward/upward: presentation -> state -> data.
+    Core is depended on by everyone and depends on nothing app-specific.
+  - Everything is constructor-injected, so state can be tested with fakes.
+
+
+------------------------------------------------------------------------
+2. DIRECTORY STRUCTURE
+------------------------------------------------------------------------
+
+lib/
+  main.dart                      Entry point: init Supabase, load theme,
+                                 runApp(TechBlogApp).
+  app.dart                       TechBlogApp root: MaterialApp, theme
+                                 (light/dark), themeMode, home = RootShell.
+
+  core/                          Feature-agnostic, shared building blocks.
+    config/supabase_config.dart  supabaseUrl/anonKey, global `supabase`
+                                 client, initSupabase().
+    theme/app_colors.dart        AppColors (light/dark palette, brand).
+    theme/app_theme.dart         buildAppTheme(Brightness) -> ThemeData.
+    utils/image_cache.dart       bannerCacheWidth(context).
+    widgets/app_top_bar.dart     techBlogTopBar({title, leading}).
+    widgets/author_chip.dart     AuthorChip (avatar + name).
+
+  state/
+    app_state.dart               AppState (ChangeNotifier) + global
+                                 `appState` singleton.
+
+  features/
+    shell/
+      root_shell.dart            Bottom NavigationBar scaffold; swaps
+                                 NewsTab / CategoriesTab / ProfileTab.
+
+    posts/
+      models/post.dart           Post + Post.fromMap.
+      data/post_repository.dart  PostRepository: posts + likes CRUD.
+      presentation/
+        news_tab.dart            NewsTab: feed of PostCards + FAB.
+        post_reader_page.dart    PostReaderPage: full article + edit/delete.
+        write_post_page.dart     WritePostPage: create/edit form.
+        author_profile_page.dart AuthorProfilePage: posts by one author.
+        widgets/post_card.dart   PostCard: the big feed card.
+
+    categories/
+      models/category.dart       Category + const `categories` list.
+      presentation/
+        categories_tab.dart      CategoriesTab: grid + per-category filter.
+
+    auth/
+      data/auth_repository.dart  AuthRepository: sign in/up/out, profile,
+                                 delete account. UserProfile value object.
+      presentation/
+        profile_tab.dart         ProfileTab: appearance toggle, auth forms,
+                                 liked posts, delete account.
+
+
+------------------------------------------------------------------------
+3. LAYER RESPONSIBILITIES
+------------------------------------------------------------------------
+
+MODELS  (features/<f>/models/)
+  - Plain data classes, immutable-ish.
+  - Parse Supabase rows via a `fromMap(Map<String,dynamic>)` factory.
+  - No Flutter, no Supabase imports.
+  - Shared models (Post, Category) live in the feature that "owns" them;
+    other features import them by path.
+
+DATA    (features/<f>/data/)
+  - One repository per feature. Owns ALL Supabase calls for that feature.
+  - Stateless: no UI, no ChangeNotifier. Methods return Futures/domain
+    objects (e.g. List<Post>), never raw Supabase JSON.
+  - Repositories:
+      PostRepository : fetchPosts, fetchPostsByAuthor, fetchLikedPostIds,
+                       like, unlike, createPost, updatePost, deletePost
+      AuthRepository : currentUser, signIn, signUp, signOut,
+                       deleteAccount, fetchProfile
+
+STATE   (state/app_state.dart)
+  - AppState is the single source of truth for the UI: posts, likedIds,
+    user, username, role, loading, themeMode, selectedCategory.
+  - Takes repositories via constructor injection:
+      AppState({PostRepository? postRepository,
+                AuthRepository? authRepository})
+    Defaults to real repositories; tests pass fakes.
+  - Notifies listeners; widgets subscribe with addListener(_refresh).
+  - Exposes the global singleton `final appState = AppState();`.
+  - NOTE: AppState is still a broad object (auth + posts + likes + theme
+    + navigation). See "Next steps" for splitting it.
+
+PRESENTATION (features/<f>/presentation/)
+  - Pages and widgets only. Reads/writes through `appState` and pushes
+    routes with Navigator/MaterialPageRoute.
+  - The only SDK reference left in presentation is
+    `import ... show AuthException` in profile_tab.dart (to catch auth
+    errors by type). No data access happens here.
+
+CORE
+  - Cross-cutting and feature-agnostic. Safe for any feature to import.
+
+
+------------------------------------------------------------------------
+4. DEPENDENCY DIRECTION / DATA FLOW
+------------------------------------------------------------------------
+
+  presentation  -->  state (appState)  -->  data (repository)  -->  Supabase
+        \                                                              ^
+         \------------------ core (theme/widgets/utils) -------------/
+
+Read example (feed):
+  NewsTab.initState -> appState.loadPosts()
+      -> PostRepository.fetchPosts()
+      -> supabase.from('posts').select().order('created_at', desc)
+      -> List<Post> -> appState.posts -> notifyListeners() -> UI rebuilds.
+
+Auth example:
+  ProfileTab._signIn -> appState.signIn(email, password)
+      -> AuthRepository.signIn() -> supabase.auth.signInWithPassword()
+      -> setUser(res.user) -> loadProfile() + loadLikes() -> notify.
+
+Startup:
+  main() -> initSupabase() -> appState.initTheme() -> runApp(TechBlogApp).
+  NewsTab/ProfileTab post-frame: syncCurrentUser() picks up a saved
+  session; NewsTab/CategoriesTab call loadPosts() if empty.
+
+
+------------------------------------------------------------------------
+5. CONVENTIONS
+------------------------------------------------------------------------
+  - Feature folder names are lowercase, plural where it reads well
+    (posts, categories).
+  - Subfolders: models/, data/, presentation/ (add domain/ only if logic
+    grows).
+  - Import depth uses relative paths within a feature; cross-feature
+    imports are relative too, e.g.
+    ../../posts/presentation/widgets/post_card.dart.
+  - Files are lower_snake_case; classes are UpperCamelCase.
+  - One public class per file, named after the file.
+  - Shared widgets live in core/widgets only if used by >1 feature;
+    otherwise keep them under the owning feature's presentation/widgets.
+  - Repositories are `const` where possible and safe to construct freely.
+
+
+------------------------------------------------------------------------
+6. HOW TO ADD A NEW FEATURE
+------------------------------------------------------------------------
+  1. Create features/<name>/ with models/, data/, presentation/.
+  2. Add the model(s) with a fromMap factory.
+  3. Add a <Name>Repository with all Supabase calls for that feature.
+  4. Add state either to AppState or (preferred for larger features) a
+     dedicated ChangeNotifier that takes the repository via constructor.
+  5. Build pages/widgets in presentation/, reading via the state/notifier.
+  6. Register any new tab/page in the relevant Scaffold or RootShell.
+  7. Add a unit test with a fake repository (see test/app_state_test.dart).
+
+
+------------------------------------------------------------------------
+7. TESTING
+------------------------------------------------------------------------
+  test/widget_test.dart    Theme tests: AppColors light/dark palettes,
+                           AppState theme mode resolution.
+  test/app_state_test.dart Proves DI: AppState.loadPosts() driven by a
+                           fake PostRepository (no network).
+
+Run:
+  flutter analyze
+  flutter test
+
+
+------------------------------------------------------------------------
+8. DATABASE STRUCTURE  (INFERRED from code - verify in Supabase)
+------------------------------------------------------------------------
+NOTE: This schema is reconstructed from repository/model code, not read
+from the live database. Types are best guesses. Please confirm in the
+Supabase Table Editor / SQL editor and correct anything that differs.
+
+Auth is Supabase Auth (auth.users, managed by Supabase).
+
+TABLE: posts
+  id           uuid / bigint   PK            (Post.id)
+  title        text                           (Post.title, default '')
+  body         text                           (Post.body, default '')
+  image_url    text            nullable       (Post.imageUrl)
+  category     text            default 'web'  (Post.category)
+  author_id    uuid            nullable, FK -> auth.users.id
+  author_name  text            default 'Anonymous'
+  created_at   timestamptz     sort key (feed is ordered desc)
+
+TABLE: likes
+  user_id      uuid            FK -> auth.users.id
+  post_id      uuid            FK -> posts.id
+  (composite PK / unique on (user_id, post_id) assumed)
+  Used for: counting/among liked ids. Queried by user_id; toggled per post.
+
+TABLE: profiles
+  id           uuid            PK, FK -> auth.users.id   (profiles.id)
+  username     text            nullable
+  role         text            default 'reader'
+  Role values seen in code: 'reader' | 'writer' | 'admin'
+    - isWriter = role is 'writer' or 'admin'
+    - isAdmin  = role is 'admin'
+  Username fallback comes from auth user metadata ('username').
+
+RPC / FUNCTION: delete_user
+  Called as supabase.rpc('delete_user') to delete the current account
+  (and expected to cascade the user's posts/likes/profiles).
+
+Auth metadata:
+  signUp passes data: {'username': <name>}, stored in
+  user.userMetadata['username'] (used as a fallback for profiles.username).
+
+Suggested queries to confirm the above (run in Supabase SQL editor):
+  select table_name, column_name, data_type, is_nullable, column_default
+    from information_schema.columns
+   where table_schema = 'public'
+     and table_name in ('posts','likes','profiles')
+   order by table_name, ordinal_position;
+
+  select tc.table_name, tc.constraint_type, kcu.column_name,
+         ccu.table_name as references_table, ccu.column_name as ref_column
+    from information_schema.table_constraints tc
+    join information_schema.key_column_usage kcu
+      on tc.constraint_name = kcu.constraint_name
+    left join information_schema.constraint_column_usage ccu
+      on tc.constraint_name = ccu.constraint_name
+   where tc.table_schema = 'public';
+
+  -- RLS policies & the delete_user function definition
+  select * from pg_policies where schemaname = 'public';
+  select pg_get_functiondef('public.delete_user'::regproc);
+
+  -- column types of roles / defaults
+  select column_name, column_default, data_type
+    from information_schema.columns where table_name = 'profiles';
+
+
+------------------------------------------------------------------------
+9. NEXT STEPS / POSSIBLE IMPROVEMENTS
+------------------------------------------------------------------------
+  - Split AppState into focused notifiers: AuthController,
+    PostsController, LikesController, ThemeController (+ a NavigationState
+    for selectedCategory / bottom-nav index).
+  - Introduce DI (provider / riverpod / get_it) instead of the globals
+    `appState` and `supabase`.
+  - Adopt go_router for typed, declarative navigation instead of
+    Navigator.push(MaterialPageRoute(...)).
+  - Add a domain layer (features/<f>/domain/) with use-cases if business
+    logic outgrows the repositories.
+  - Rename the pubspec package "TechBlog" -> "techblog" to clear the
+    package_names lint (updates all imports).
+  - Add repository/widget tests + golden tests; add CI (analyze + test).
+  - Source the Supabase URL/key from build-time env (--dart-define)
+    instead of committing them as constants.
+========================================================================
