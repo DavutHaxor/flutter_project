@@ -178,36 +178,52 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface.withValues(alpha: 0.95),
-          border: Border(top: BorderSide(color: AppColors.slate200)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: NavigationBar(
-            height: 64,
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.article_outlined),
-                selectedIcon: Icon(Icons.article),
-                label: 'News',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view),
-                label: 'Categories',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: 'Profile',
-              ),
-            ],
+    return PopScope(
+      // System back: leave an open category first, then a non-News tab,
+      // only closing the app from the News tab with nothing open.
+      canPop: _index == 0 && appState.selectedCategory == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (appState.selectedCategory != null) {
+          appState.selectCategory(null);
+        } else if (_index != 0) {
+          setState(() => _index = 0);
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(index: _index, children: _pages),
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface.withValues(alpha: 0.95),
+            border: Border(top: BorderSide(color: AppColors.slate200)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: NavigationBar(
+              height: 64,
+              selectedIndex: _index,
+              onDestinationSelected: (i) {
+                appState.selectCategory(null);
+                setState(() => _index = i);
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.article_outlined),
+                  selectedIcon: Icon(Icons.article),
+                  label: 'News',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.grid_view_outlined),
+                  selectedIcon: Icon(Icons.grid_view),
+                  label: 'Categories',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: 'Profile',
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -265,6 +281,8 @@ const categories = [
   Category('security', 'Security', '🔒'),
   Category('hardware', 'Hardware', '💻'),
   Category('startups', 'Startups', '🚀'),
+  Category('opensource', 'Open Source', '🐧'),
+  Category('devops', 'DevOps', '🛠️'),
 ];
 
 // ============================================================
@@ -325,6 +343,14 @@ class AppState extends ChangeNotifier {
     if (_platformDark == platformDark) return;
     _platformDark = platformDark;
     AppColors.dark = isDark;
+    notifyListeners();
+  }
+
+  /// Currently open category in the Categories tab (null = grid view).
+  String? selectedCategory;
+
+  void selectCategory(String? id) {
+    selectedCategory = id;
     notifyListeners();
   }
 
@@ -1196,8 +1222,6 @@ class CategoriesTab extends StatefulWidget {
 }
 
 class _CategoriesTabState extends State<CategoriesTab> {
-  String? _selected;
-
   @override
   void initState() {
     super.initState();
@@ -1217,20 +1241,21 @@ class _CategoriesTabState extends State<CategoriesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final selected = appState.selectedCategory;
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: _topBar(
-        title: _selected == null
+        title: selected == null
             ? 'Categories'
-            : categories.firstWhere((c) => c.id == _selected).name,
-        leading: _selected != null
+            : categories.firstWhere((c) => c.id == selected).name,
+        leading: selected != null
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => setState(() => _selected = null),
+                onPressed: () => appState.selectCategory(null),
               )
             : null,
       ),
-      body: _selected == null ? _categoriesGrid() : _categoryPosts(),
+      body: selected == null ? _categoriesGrid() : _categoryPosts(),
     );
   }
 
@@ -1249,7 +1274,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
         final count =
             appState.posts.where((p) => p.category == c.id).length;
         return GestureDetector(
-          onTap: () => setState(() => _selected = c.id),
+          onTap: () => appState.selectCategory(c.id),
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -1283,8 +1308,9 @@ class _CategoriesTabState extends State<CategoriesTab> {
   }
 
   Widget _categoryPosts() {
-    final filtered =
-        appState.posts.where((p) => p.category == _selected).toList();
+    final filtered = appState.posts
+        .where((p) => p.category == appState.selectedCategory)
+        .toList();
     if (filtered.isEmpty) {
       return Center(
         child: Text('No posts in this category yet.',
