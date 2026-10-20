@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../state/app_state.dart';
+import 'search_page.dart';
 import 'widgets/post_card.dart';
 import 'write_post_page.dart';
 
@@ -38,7 +39,9 @@ class _NewsTabState extends State<NewsTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.slate50,
-      appBar: techBlogTopBar(),
+      appBar: techBlogTopBar(
+        onSearch: () => openPostSearch(context),
+      ),
       floatingActionButton: appState.isWriter
           ? FloatingActionButton.extended(
               backgroundColor: AppColors.indigo,

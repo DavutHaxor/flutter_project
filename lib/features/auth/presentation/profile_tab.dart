@@ -4,6 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../state/app_state.dart';
+import '../../posts/models/favorite_author.dart';
+import '../../posts/presentation/author_profile_page.dart';
+import '../../posts/presentation/search_page.dart';
 import '../../posts/presentation/widgets/post_card.dart';
 
 // ============================================================
@@ -130,7 +133,10 @@ class _ProfileTabState extends State<ProfileTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.slate50,
-      appBar: techBlogTopBar(title: 'Profile'),
+      appBar: techBlogTopBar(
+        title: 'Profile',
+        onSearch: () => openPostSearch(context),
+      ),
       body: Column(
         children: [
           Padding(
@@ -366,11 +372,16 @@ class _ProfileTabState extends State<ProfileTab> {
           ...liked.map((p) => PostCard(post: p)),
 
         const SizedBox(height: 24),
-        const Text('✍️ Favourite Authors',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        Text(
+          '✍️ Favourite Authors (${appState.favoriteAuthors.length})',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 10),
-        Text('No favourite authors yet.',
-            style: TextStyle(fontSize: 13, color: AppColors.slate400)),
+        if (appState.favoriteAuthors.isEmpty)
+          Text('No favourite authors yet.',
+              style: TextStyle(fontSize: 13, color: AppColors.slate400))
+        else
+          ...appState.favoriteAuthors.map(_favoriteAuthorTile),
 
         const SizedBox(height: 24),
         // delete account
@@ -393,6 +404,62 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _favoriteAuthorTile(FavoriteAuthor author) {
+    final postCount =
+        appState.posts.where((p) => p.authorId == author.id).length;
+    final initial =
+        author.name.trim().isEmpty ? '?' : author.name.trim()[0].toUpperCase();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.slate200),
+      ),
+      child: ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AuthorProfilePage(
+              authorId: author.id,
+              authorName: author.name,
+            ),
+          ),
+        ),
+        leading: CircleAvatar(
+          backgroundColor: AppColors.indigo.withValues(alpha: 0.12),
+          child: Text(
+            initial,
+            style: const TextStyle(
+              color: AppColors.indigo,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        title: Text(
+          author.name,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        subtitle: Text(
+          '$postCount post${postCount == 1 ? '' : 's'}',
+          style: TextStyle(fontSize: 11, color: AppColors.slate400),
+        ),
+        trailing: IconButton(
+          tooltip: 'Remove from favourite authors',
+          icon: const Icon(Icons.favorite, color: Colors.red),
+          onPressed: () => appState.toggleFavoriteAuthor(
+            authorId: author.id,
+            authorName: author.name,
+          ),
+        ),
+      ),
     );
   }
 

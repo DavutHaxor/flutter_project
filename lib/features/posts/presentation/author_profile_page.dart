@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../state/app_state.dart';
 import '../data/post_repository.dart';
 import '../models/post.dart';
 import 'widgets/post_card.dart';
@@ -29,8 +30,17 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   @override
   void initState() {
     super.initState();
+    appState.addListener(_refresh);
     _load();
   }
+
+  @override
+  void dispose() {
+    appState.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() => setState(() {});
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -40,8 +50,24 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _toggleFavorite() async {
+    if (!appState.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to favourite authors')),
+      );
+      return;
+    }
+    await appState.toggleFavoriteAuthor(
+      authorId: widget.authorId,
+      authorName: widget.authorName,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isFavorite = appState.isFavoriteAuthor(widget.authorId);
+    final isSelf = appState.user?.id == widget.authorId;
+
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: AppBar(
@@ -113,6 +139,27 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           ],
                         ),
                       ),
+                      if (!isSelf)
+                        Material(
+                          color: isFavorite
+                              ? Colors.red.withValues(alpha: 0.08)
+                              : AppColors.slate100,
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            tooltip: isFavorite
+                                ? 'Remove from favourite authors'
+                                : 'Add to favourite authors',
+                            onPressed: _toggleFavorite,
+                            icon: Icon(
+                              isFavorite
+                                  ? Icons.favorite
+                                  : Icons.favorite_border,
+                              color: isFavorite
+                                  ? Colors.red
+                                  : AppColors.slate600,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

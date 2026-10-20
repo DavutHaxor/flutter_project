@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../state/app_state.dart';
+import '../../posts/presentation/search_page.dart';
 import '../../posts/presentation/widgets/post_card.dart';
 import '../models/category.dart';
 
@@ -48,6 +49,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
                 onPressed: () => appState.selectCategory(null),
               )
             : null,
+        onSearch: () => openPostSearch(context),
       ),
       body: selected == null ? _categoriesGrid() : _categoryPosts(),
     );

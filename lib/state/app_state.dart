@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/theme/app_colors.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/posts/data/post_repository.dart';
+import '../features/posts/models/favorite_author.dart';
 import '../features/posts/models/post.dart';
 
 // ============================================================
@@ -24,6 +27,7 @@ class AppState extends ChangeNotifier {
 
   List<Post> posts = [];
   Set<String> likedIds = {};
+  List<FavoriteAuthor> favoriteAuthors = [];
   User? user;
   String? username;
   String? role;
@@ -33,6 +37,7 @@ class AppState extends ChangeNotifier {
   bool _platformDark = false;
 
   static const _themeKey = 'theme_mode';
+  static const _favoritesPrefix = 'favorite_authors_';
 
   bool get isWriter => role == 'writer' || role == 'admin';
   bool get isAdmin => role == 'admin';
@@ -104,6 +109,68 @@ class AppState extends ChangeNotifier {
     }
     likedIds = await _postRepo.fetchLikedPostIds(user!.id);
     notifyListeners();
+  }
+
+  /// Key used to keep each account's favorite authors separate on the device.
+  String _favoritesKey(String userId) => '$_favoritesPrefix$userId';
+
+  bool isFavoriteAuthor(String authorId) =>
+      favoriteAuthors.any((a) => a.id == authorId);
+
+  /// Loads the current user's bookmarked authors from local storage.
+  Future<void> loadFavoriteAuthors() async {
+    final userId = user?.id;
+    if (userId == null) {
+      favoriteAuthors = [];
+      notifyListeners();
+      return;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // The user may have signed out while prefs were loading.
+      if (user?.id != userId) return;
+
+      final raw = prefs.getString(_favoritesKey(userId));
+      if (raw == null || raw.isEmpty) {
+        favoriteAuthors = [];
+      } else {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        favoriteAuthors = decoded
+            .map((e) => FavoriteAuthor.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ))
+            .toList();
+      }
+    } catch (_) {
+      favoriteAuthors = [];
+    }
+    notifyListeners();
+  }
+
+  /// Adds or removes an author from the current user's favorites.
+  Future<void> toggleFavoriteAuthor({
+    required String authorId,
+    required String authorName,
+  }) async {
+    final userId = user?.id;
+    if (userId == null || authorId == userId) return;
+
+    if (isFavoriteAuthor(authorId)) {
+      favoriteAuthors.removeWhere((a) => a.id == authorId);
+    } else {
+      favoriteAuthors.insert(
+        0,
+        FavoriteAuthor(id: authorId, name: authorName),
+      );
+    }
+    notifyListeners();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _favoritesKey(userId),
+      jsonEncode(favoriteAuthors.map((a) => a.toJson()).toList()),
+    );
   }
 
   Future<void> loadProfile() async {
@@ -218,8 +285,10 @@ class AppState extends ChangeNotifier {
     if (u != null) {
       loadProfile();
       loadLikes();
+      loadFavoriteAuthors();
     } else {
       likedIds = {};
+      favoriteAuthors = [];
       notifyListeners();
     }
   }

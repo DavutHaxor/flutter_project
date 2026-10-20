@@ -6,8 +6,13 @@ import '../theme/app_colors.dart';
 // 🔝 SHARED TOP BAR
 // ============================================================
 /// App bar used across the tabs. When [title] is null it renders the
-/// TechBlog wordmark instead.
-PreferredSizeWidget techBlogTopBar({String? title, Widget? leading}) {
+/// TechBlog wordmark instead. The search action is shown only when
+/// [onSearch] is provided.
+PreferredSizeWidget techBlogTopBar({
+  String? title,
+  Widget? leading,
+  VoidCallback? onSearch,
+}) {
   return AppBar(
     elevation: 0,
     scrolledUnderElevation: 0.5,
@@ -33,10 +38,12 @@ PreferredSizeWidget techBlogTopBar({String? title, Widget? leading}) {
             style: const TextStyle(
                 fontSize: 18, fontWeight: FontWeight.bold)),
     actions: [
-      IconButton(
-        icon: const Icon(Icons.search),
-        onPressed: () {},
-      ),
+      if (onSearch != null)
+        IconButton(
+          tooltip: 'Search',
+          icon: const Icon(Icons.search),
+          onPressed: onSearch,
+        ),
     ],
   );
 }
