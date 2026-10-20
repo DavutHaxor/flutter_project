@@ -8,6 +8,7 @@ import '../../../state/app_state.dart';
 import '../../categories/models/category.dart';
 import '../models/post.dart';
 import 'author_profile_page.dart';
+import 'widgets/markdown_content.dart';
 import 'write_post_page.dart';
 
 // ============================================================
@@ -244,14 +245,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                 ),
                 const Divider(height: 32),
                 // body
-                Text(
-                  _post.body,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.6,
-                    color: AppColors.slate900,
-                  ),
-                ),
+                MarkdownContent(data: _post.body),
               ],
             ),
           ),
