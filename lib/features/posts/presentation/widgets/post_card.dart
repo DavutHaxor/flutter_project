@@ -69,16 +69,23 @@ class _LikeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final liked = appState.likedIds.contains(post.id);
+    return ListenableBuilder(
+      listenable: appState.likes,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
+    final liked = appState.likes.likedIds.contains(post.id);
     return GestureDetector(
       onTap: () async {
-        if (!appState.isLoggedIn) {
+        if (!appState.auth.isLoggedIn) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sign in to like posts')),
           );
           return;
         }
-        await appState.toggleLike(post.id);
+        await appState.likes.toggle(post.id);
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

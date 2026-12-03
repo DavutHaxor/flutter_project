@@ -16,6 +16,12 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.categorySelection,
+  ]);
+
   int _index = 0;
 
   final _pages = const [
@@ -27,12 +33,12 @@ class _RootShellState extends State<RootShell> {
   @override
   void initState() {
     super.initState();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
   }
 
   @override
   void dispose() {
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
@@ -43,11 +49,11 @@ class _RootShellState extends State<RootShell> {
     return PopScope(
       // System back: leave an open category first, then a non-News tab,
       // only closing the app from the News tab with nothing open.
-      canPop: _index == 0 && appState.selectedCategory == null,
+      canPop: _index == 0 && appState.categorySelection.selected == null,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (appState.selectedCategory != null) {
-          appState.selectCategory(null);
+        if (appState.categorySelection.selected != null) {
+          appState.categorySelection.select(null);
         } else if (_index != 0) {
           setState(() => _index = 0);
         }
@@ -76,7 +82,7 @@ class _RootShellState extends State<RootShell> {
               height: 66,
               selectedIndex: _index,
               onDestinationSelected: (i) {
-                appState.selectCategory(null);
+                appState.categorySelection.select(null);
                 setState(() => _index = i);
               },
               destinations: const [

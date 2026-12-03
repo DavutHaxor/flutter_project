@@ -26,17 +26,25 @@ class PostReaderPage extends StatefulWidget {
 }
 
 class _PostReaderPageState extends State<PostReaderPage> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.auth,
+    appState.postsController,
+    appState.likes,
+  ]);
+
   late final CommentsController _comments;
 
   @override
   void initState() {
     super.initState();
     _comments = CommentsController(postId: widget.post.id)..load();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
   }
 
   /// Resolve the live post so edits are reflected here immediately.
-  Post get _post => appState.posts.firstWhere(
+  Post get _post => appState.postsController.posts.firstWhere(
     (p) => p.id == widget.post.id,
     orElse: () => widget.post,
   );
@@ -44,17 +52,17 @@ class _PostReaderPageState extends State<PostReaderPage> {
   @override
   void dispose() {
     _comments.dispose();
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
   void _refresh() => setState(() {});
 
   bool get _isOwner =>
-      appState.user?.id != null && appState.user!.id == _post.authorId;
+      appState.auth.user?.id != null && appState.auth.user!.id == _post.authorId;
 
   /// Authors manage their own posts; admins can manage any post.
-  bool get _canManage => _isOwner || appState.isAdmin;
+  bool get _canManage => _isOwner || appState.auth.isAdmin;
 
   Future<void> _delete() async {
     final confirm = await showDialog<bool>(
@@ -89,7 +97,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final liked = appState.likedIds.contains(_post.id);
+    final liked = appState.likes.likedIds.contains(_post.id);
     final cat = categories.firstWhere(
       (c) => c.id == _post.category,
       orElse: () => const Category('web', 'General', '📰'),
@@ -240,7 +248,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                               color: liked ? Colors.red : AppColors.slate400,
                             ),
                             onPressed: () async {
-                              if (!appState.isLoggedIn) {
+                              if (!appState.auth.isLoggedIn) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text('Sign in to like posts'),
@@ -248,7 +256,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                                 );
                                 return;
                               }
-                              await appState.toggleLike(_post.id);
+                              await appState.likes.toggle(_post.id);
                             },
                           ),
                         ],

@@ -23,6 +23,13 @@ class AuthorProfilePage extends StatefulWidget {
 }
 
 class _AuthorProfilePageState extends State<AuthorProfilePage> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.auth,
+    appState.favorites,
+  ]);
+
   final _posts = const PostRepository();
   List<Post> _authorPosts = [];
   bool _loading = true;
@@ -30,13 +37,13 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   @override
   void initState() {
     super.initState();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
     _load();
   }
 
   @override
   void dispose() {
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
@@ -51,13 +58,13 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   }
 
   Future<void> _toggleFavorite() async {
-    if (!appState.isLoggedIn) {
+    if (!appState.auth.isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Sign in to favourite authors')),
       );
       return;
     }
-    await appState.toggleFavoriteAuthor(
+    await appState.favorites.toggle(
       authorId: widget.authorId,
       authorName: widget.authorName,
     );
@@ -65,8 +72,8 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final isFavorite = appState.isFavoriteAuthor(widget.authorId);
-    final isSelf = appState.user?.id == widget.authorId;
+    final isFavorite = appState.favorites.isFavorite(widget.authorId);
+    final isSelf = appState.auth.user?.id == widget.authorId;
 
     return Scaffold(
       backgroundColor: AppColors.slate50,

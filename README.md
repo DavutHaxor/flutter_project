@@ -51,9 +51,11 @@ Conventions:
   (`AuthController`, `PostsController`, `LikesController`,
   `FavoritesController`, `CategorySelection`; `ThemeController` in core).
   `AppState` composes them, wires cross-cutting reactions (user change ->
-  reload likes/favorites) and keeps a backwards-compatible facade.
+  reload likes/favorites). Widgets listen to the specific controllers they
+  render (`Listenable.merge([appState.auth, appState.likes])`), never to
+  the whole app state.
   Repositories are constructor-injected, so everything is testable with fakes.
-- **Presentation** holds pages/widgets; it reads/writes through `appState`.
+- **Presentation** holds pages/widgets; it reads/writes through `appState.<controller>`.
 
 ## Setup
 Supabase URL/key are injected at build time (never committed). Copy

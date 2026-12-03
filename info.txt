@@ -264,8 +264,12 @@ Suggested queries to confirm the above (run in Supabase SQL editor):
 ------------------------------------------------------------------------
   - [DONE 2026-12-03] AppState split into AuthController, PostsController,
     LikesController, FavoritesController, ThemeController, CategorySelection.
-    AppState is now a composition root/facade. Next: migrate widgets to
-    listen to the specific controller instead of the whole appState.
+    AppState is now a composition root (no forwarding API). Screens listen
+    only to the controllers they render via Listenable.merge([...]); the
+    like button listens to appState.likes alone. A theme change marks the
+    whole element tree dirty once from TechBlogApp, because colors come
+    from the static AppColors palette and const widgets would otherwise
+    keep stale colors.
   - Introduce DI (provider / riverpod / get_it) instead of the globals
     `appState` and `supabase`.
   - Adopt go_router for typed, declarative navigation instead of

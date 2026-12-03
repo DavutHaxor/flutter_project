@@ -10,6 +10,6 @@ import 'state/app_state.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initSupabase();
-  await appState.initTheme();
+  await appState.theme.init();
   runApp(const TechBlogApp());
 }

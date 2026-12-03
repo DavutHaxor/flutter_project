@@ -200,10 +200,10 @@ class CommentsSection extends StatelessWidget {
 
   /// Comment author, post author, or admin — matches the RLS delete policy.
   bool _canDelete(Comment comment) {
-    final userId = appState.user?.id;
+    final userId = appState.auth.user?.id;
     if (userId == null) return false;
     return comment.authorId == userId ||
-        appState.isAdmin ||
+        appState.auth.isAdmin ||
         post.authorId == userId;
   }
 

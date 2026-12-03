@@ -18,18 +18,25 @@ class CategoriesTab extends StatefulWidget {
 }
 
 class _CategoriesTabState extends State<CategoriesTab> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.postsController,
+    appState.categorySelection,
+  ]);
+
   @override
   void initState() {
     super.initState();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (appState.posts.isEmpty) appState.loadPosts();
+      if (appState.postsController.posts.isEmpty) appState.postsController.load();
     });
   }
 
   @override
   void dispose() {
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
@@ -37,7 +44,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = appState.selectedCategory;
+    final selected = appState.categorySelection.selected;
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: techBlogTopBar(
@@ -47,7 +54,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
         leading: selected != null
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => appState.selectCategory(null),
+                onPressed: () => appState.categorySelection.select(null),
               )
             : null,
         onSearch: () => openPostSearch(context),
@@ -70,13 +77,13 @@ class _CategoriesTabState extends State<CategoriesTab> {
         final c = categories[i];
         final color = AppColors.category(c.id);
         final count =
-            appState.posts.where((p) => p.category == c.id).length;
+            appState.postsController.posts.where((p) => p.category == c.id).length;
         return Material(
           color: color.withValues(alpha: AppColors.dark ? 0.22 : 0.12),
           borderRadius: BorderRadius.circular(26),
           child: InkWell(
             borderRadius: BorderRadius.circular(26),
-            onTap: () => appState.selectCategory(c.id),
+            onTap: () => appState.categorySelection.select(c.id),
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -123,8 +130,8 @@ class _CategoriesTabState extends State<CategoriesTab> {
   }
 
   Widget _categoryPosts() {
-    final filtered = appState.posts
-        .where((p) => p.category == appState.selectedCategory)
+    final filtered = appState.postsController.posts
+        .where((p) => p.category == appState.categorySelection.selected)
         .toList();
     if (filtered.isEmpty) {
       return const Center(

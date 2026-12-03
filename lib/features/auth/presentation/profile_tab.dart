@@ -19,6 +19,15 @@ class ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<ProfileTab> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.auth,
+    appState.postsController,
+    appState.likes,
+    appState.favorites,
+  ]);
+
   final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -28,15 +37,15 @@ class _ProfileTabState extends State<ProfileTab> {
   @override
   void initState() {
     super.initState();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      appState.syncCurrentUser();
+      appState.auth.syncCurrentUser();
     });
   }
 
   @override
   void dispose() {
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
@@ -44,7 +53,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Future<void> _signIn() async {
     try {
-      await appState.signIn(
+      await appState.auth.signIn(
         email: _email.text.trim(),
         password: _password.text.trim(),
       );
@@ -69,7 +78,7 @@ class _ProfileTabState extends State<ProfileTab> {
       return;
     }
     try {
-      await appState.signUp(
+      await appState.auth.signUp(
         email: _email.text.trim(),
         password: _password.text.trim(),
         username: _username.text.trim(),
@@ -87,7 +96,7 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   Future<void> _logout() async {
-    await appState.logout();
+    await appState.auth.logout();
     setState(() {
       _msg = null;
       _isError = false;
@@ -116,7 +125,7 @@ class _ProfileTabState extends State<ProfileTab> {
     );
     if (confirm != true) return;
     try {
-      await appState.deleteAccount();
+      await appState.auth.deleteAccount();
       setState(() {
         _msg = 'Account deleted.';
         _isError = false;
@@ -172,17 +181,17 @@ class _ProfileTabState extends State<ProfileTab> {
                       ButtonSegment(
                           value: ThemeMode.dark, label: Text('Dark')),
                     ],
-                    selected: {appState.themeMode},
+                    selected: {appState.theme.themeMode},
                     showSelectedIcon: false,
                     onSelectionChanged: (selection) =>
-                        appState.setThemeMode(selection.first),
+                        appState.theme.setThemeMode(selection.first),
                   ),
                 ],
               ),
             ),
           ),
           Expanded(
-            child: appState.user == null ? _signedOut() : _signedIn(),
+            child: appState.auth.user == null ? _signedOut() : _signedIn(),
           ),
         ],
       ),
@@ -271,8 +280,8 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _signedIn() {
     // ✅ FIX: liked posts come from posts list, filtered by likedIds
-    final liked = appState.posts
-        .where((p) => appState.likedIds.contains(p.id))
+    final liked = appState.postsController.posts
+        .where((p) => appState.likes.likedIds.contains(p.id))
         .toList();
 
     return ListView(
@@ -302,7 +311,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   shape: BoxShape.circle,
                 ),
                 child: Text(
-                  (appState.username ?? 'U')[0].toUpperCase(),
+                  (appState.auth.username ?? 'U')[0].toUpperCase(),
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
@@ -316,12 +325,12 @@ class _ProfileTabState extends State<ProfileTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      appState.username ?? 'user',
+                      appState.auth.username ?? 'user',
                       style: const TextStyle(
                           fontWeight: FontWeight.w600, fontSize: 15),
                     ),
                     Text(
-                      appState.user?.email ?? '',
+                      appState.auth.user?.email ?? '',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 12, color: AppColors.slate400),
@@ -331,18 +340,18 @@ class _ProfileTabState extends State<ProfileTab> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: appState.isWriter
+                        color: appState.auth.isWriter
                             ? AppColors.indigo.withValues(alpha: 0.12)
                             : AppColors.slate200,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        appState.role ?? 'reader',
+                        appState.auth.role ?? 'reader',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.4,
-                          color: appState.isWriter
+                          color: appState.auth.isWriter
                               ? AppColors.indigo
                               : AppColors.slate600,
                         ),
@@ -373,15 +382,15 @@ class _ProfileTabState extends State<ProfileTab> {
 
         const SizedBox(height: 24),
         Text(
-          '✍️ Favourite Authors (${appState.favoriteAuthors.length})',
+          '✍️ Favourite Authors (${appState.favorites.favoriteAuthors.length})',
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 10),
-        if (appState.favoriteAuthors.isEmpty)
+        if (appState.favorites.favoriteAuthors.isEmpty)
           Text('No favourite authors yet.',
               style: TextStyle(fontSize: 13, color: AppColors.slate400))
         else
-          ...appState.favoriteAuthors.map(_favoriteAuthorTile),
+          ...appState.favorites.favoriteAuthors.map(_favoriteAuthorTile),
 
         const SizedBox(height: 24),
         // delete account
@@ -409,7 +418,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _favoriteAuthorTile(FavoriteAuthor author) {
     final postCount =
-        appState.posts.where((p) => p.authorId == author.id).length;
+        appState.postsController.posts.where((p) => p.authorId == author.id).length;
     final initial =
         author.name.trim().isEmpty ? '?' : author.name.trim()[0].toUpperCase();
 
@@ -454,7 +463,7 @@ class _ProfileTabState extends State<ProfileTab> {
         trailing: IconButton(
           tooltip: 'Remove from favourite authors',
           icon: const Icon(Icons.favorite, color: Colors.red),
-          onPressed: () => appState.toggleFavoriteAuthor(
+          onPressed: () => appState.favorites.toggle(
             authorId: author.id,
             authorName: author.name,
           ),

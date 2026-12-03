@@ -20,19 +20,26 @@ class NewsTab extends StatefulWidget {
 }
 
 class _NewsTabState extends State<NewsTab> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.auth,
+    appState.postsController,
+  ]);
+
   @override
   void initState() {
     super.initState();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (appState.posts.isEmpty) appState.loadPosts();
-      appState.syncCurrentUser();
+      if (appState.postsController.posts.isEmpty) appState.postsController.load();
+      appState.auth.syncCurrentUser();
     });
   }
 
   @override
   void dispose() {
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
@@ -43,15 +50,15 @@ class _NewsTabState extends State<NewsTab> {
   @override
   Widget build(BuildContext context) {
     final posts = _filter == null
-        ? appState.posts
-        : appState.posts.where((p) => p.category == _filter).toList();
+        ? appState.postsController.posts
+        : appState.postsController.posts.where((p) => p.category == _filter).toList();
 
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: techBlogTopBar(
         onSearch: () => openPostSearch(context),
       ),
-      floatingActionButton: appState.isWriter
+      floatingActionButton: appState.auth.isWriter
           ? FloatingActionButton.extended(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const WritePostPage()),
@@ -61,10 +68,10 @@ class _NewsTabState extends State<NewsTab> {
                   style: TextStyle(fontWeight: FontWeight.w700)),
             )
           : null,
-      body: appState.loading
+      body: appState.postsController.loading
           ? const Center(child: OwlEmptyState('Byte is fetching the latest stories…'))
           : RefreshIndicator(
-              onRefresh: appState.loadPosts,
+              onRefresh: appState.postsController.load,
               child: CustomScrollView(
                 slivers: [
                   SliverToBoxAdapter(child: _greeting()),

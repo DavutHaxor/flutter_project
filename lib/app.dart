@@ -21,7 +21,8 @@ class _TechBlogAppState extends State<TechBlogApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    appState.setPlatformBrightness(
+    appState.theme.addListener(_onThemeChanged);
+    appState.theme.setPlatformBrightness(
       WidgetsBinding.instance.platformDispatcher.platformBrightness,
     );
   }
@@ -29,12 +30,26 @@ class _TechBlogAppState extends State<TechBlogApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    appState.theme.removeListener(_onThemeChanged);
     super.dispose();
+  }
+
+  /// Widgets read colors from the static [AppColors] palette, and `const`
+  /// widgets are skipped on a normal rebuild, so they would keep stale colors.
+  /// On a theme change mark every element dirty once (state is preserved).
+  void _onThemeChanged() {
+    AppColors.dark = appState.theme.isDark;
+    void markAll(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(markAll);
+    }
+
+    (context as Element).visitChildren(markAll);
   }
 
   @override
   void didChangePlatformBrightness() {
-    appState.setPlatformBrightness(
+    appState.theme.setPlatformBrightness(
       WidgetsBinding.instance.platformDispatcher.platformBrightness,
     );
   }
@@ -42,15 +57,15 @@ class _TechBlogAppState extends State<TechBlogApp>
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: appState,
+      animation: appState.theme,
       builder: (context, _) {
-        AppColors.dark = appState.isDark;
+        AppColors.dark = appState.theme.isDark;
         return MaterialApp(
           title: 'TechBlog',
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(Brightness.light),
           darkTheme: buildAppTheme(Brightness.dark),
-          themeMode: appState.themeMode,
+          themeMode: appState.theme.themeMode,
           home: const RootShell(),
         );
       },

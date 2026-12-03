@@ -3,6 +3,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthResponse, User;
+
+import 'package:techblog/features/auth/data/auth_repository.dart';
 
 import 'package:techblog/features/categories/state/category_selection.dart';
 import 'package:techblog/features/posts/data/post_repository.dart';
@@ -62,6 +66,44 @@ class _FakePostRepository implements PostRepository {
   @override
   Future<void> deletePost(String postId) async => deleted.add(postId);
 }
+
+class _FakeAuthRepository implements AuthRepository {
+  @override
+  User? get currentUser => null;
+
+  @override
+  Future<UserProfile?> fetchProfile(String userId) async =>
+      const UserProfile(username: 'ada', role: 'writer');
+
+  @override
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<AuthResponse> signUp({
+    required String email,
+    required String password,
+    required String username,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<void> deleteAccount() async {}
+}
+
+User _user(String id) => User(
+      id: id,
+      appMetadata: const {},
+      userMetadata: const {},
+      aud: 'authenticated',
+      createdAt: '2024-01-01T00:00:00Z',
+    );
 
 Post _post(String id) => Post(
       id: id,
@@ -159,13 +201,27 @@ void main() {
   });
 
   group('AppState', () {
-    test('forwards controller changes to its own listeners', () {
-      final state = AppState(postRepository: _FakePostRepository());
-      var calls = 0;
-      state.addListener(() => calls++);
-      state.selectCategory('ai');
-      expect(calls, 1);
-      expect(state.selectedCategory, 'ai');
+    test('signing in and out reloads likes, favorites and role', () async {
+      final repo = _FakePostRepository()..liked['u1'] = {'p1'};
+      final state = AppState(
+        postRepository: repo,
+        authRepository: _FakeAuthRepository(),
+      );
+      await state.favorites.setUser('u1');
+      await state.favorites.toggle(authorId: 'a1', authorName: 'Ada');
+      await state.favorites.setUser(null);
+
+      state.auth.setUser(_user('u1'));
+      await pumpEventQueue();
+      expect(state.likes.likedIds, {'p1'});
+      expect(state.favorites.isFavorite('a1'), isTrue);
+      expect(state.auth.isWriter, isTrue);
+
+      await state.auth.logout();
+      await pumpEventQueue();
+      expect(state.likes.likedIds, isEmpty);
+      expect(state.favorites.favoriteAuthors, isEmpty);
+      expect(state.auth.role, isNull);
     });
 
     test('deleting a post also forgets its like', () async {
@@ -174,11 +230,11 @@ void main() {
         ..liked['u1'] = {'1'};
       final state = AppState(postRepository: repo);
       await state.likes.setUser('u1');
-      await state.loadPosts();
+      await state.postsController.load();
 
       await state.deletePost('1');
-      expect(state.posts, isEmpty);
-      expect(state.likedIds, isEmpty);
+      expect(state.postsController.posts, isEmpty);
+      expect(state.likes.likedIds, isEmpty);
     });
 
     test('createPost requires a signed-in user', () {
