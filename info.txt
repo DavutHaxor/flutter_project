@@ -1,9 +1,9 @@
 ========================================================================
 TechBlog - Architecture & Database Notes
 ========================================================================
-Last updated: 2026-10-15
+Last updated: 2026-12-03
 Refactor branch: refactor/modular-structure (commit 03b6946)
-Package name: TechBlog   (lint suggests lower_case, e.g. techblog)
+Package name: techblog
 
 This document describes how the app is organized into modules, the rules
 each layer follows, and the (code-inferred) Supabase schema.
@@ -262,18 +262,19 @@ Suggested queries to confirm the above (run in Supabase SQL editor):
 ------------------------------------------------------------------------
 9. NEXT STEPS / POSSIBLE IMPROVEMENTS
 ------------------------------------------------------------------------
-  - Split AppState into focused notifiers: AuthController,
-    PostsController, LikesController, ThemeController (+ a NavigationState
-    for selectedCategory / bottom-nav index).
+  - [DONE 2026-12-03] AppState split into AuthController, PostsController,
+    LikesController, FavoritesController, ThemeController, CategorySelection.
+    AppState is now a composition root/facade. Next: migrate widgets to
+    listen to the specific controller instead of the whole appState.
   - Introduce DI (provider / riverpod / get_it) instead of the globals
     `appState` and `supabase`.
   - Adopt go_router for typed, declarative navigation instead of
     Navigator.push(MaterialPageRoute(...)).
   - Add a domain layer (features/<f>/domain/) with use-cases if business
     logic outgrows the repositories.
-  - Rename the pubspec package "TechBlog" -> "techblog" to clear the
-    package_names lint (updates all imports).
+  - [DONE 2026-12-03] Package renamed "TechBlog" -> "techblog".
   - Add repository/widget tests + golden tests; add CI (analyze + test).
-  - Source the Supabase URL/key from build-time env (--dart-define)
-    instead of committing them as constants.
+  - [DONE 2026-12-03] Supabase URL/key come from
+    --dart-define-from-file=env/supabase.json (git-ignored).
+  - [DONE 2026-12-03] Project is now a git repository.
 ========================================================================

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:TechBlog/features/posts/domain/markdown_editing.dart';
+import 'package:techblog/features/posts/domain/markdown_editing.dart';
 
 TextEditingValue _value(String text, [int start = 0, int? end]) =>
     TextEditingValue(

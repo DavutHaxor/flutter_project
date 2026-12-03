@@ -2,9 +2,9 @@
 // so it can be exercised in isolation with a fake.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:TechBlog/features/posts/data/post_repository.dart';
-import 'package:TechBlog/features/posts/models/post.dart';
-import 'package:TechBlog/state/app_state.dart';
+import 'package:techblog/features/posts/data/post_repository.dart';
+import 'package:techblog/features/posts/models/post.dart';
+import 'package:techblog/state/app_state.dart';
 
 class _FakePostRepository implements PostRepository {
   @override

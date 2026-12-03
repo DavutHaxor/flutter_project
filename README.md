@@ -29,7 +29,7 @@ lib/
 │   ├── theme/app_theme.dart
 │   ├── utils/image_cache.dart
 │   └── widgets/                  # shared widgets (AuthorChip, top bar)
-├── state/app_state.dart          # AppState (ChangeNotifier) + global instance
+├── state/app_state.dart          # AppState: composes the per-feature controllers
 └── features/
     ├── shell/                    # bottom-nav scaffold
     ├── posts/                    # news feed, reader, editor, author page
@@ -47,21 +47,26 @@ lib/
 Conventions:
 - **Models** are plain data classes with a `fromMap` factory.
 - **Data** holds one repository per feature; all Supabase calls live here.
-- **State** (`AppState`) depends on repositories via constructor injection, so
-  it can be unit-tested with fakes.
+- **State**: each feature owns a focused `ChangeNotifier` in `state/`
+  (`AuthController`, `PostsController`, `LikesController`,
+  `FavoritesController`, `CategorySelection`; `ThemeController` in core).
+  `AppState` composes them, wires cross-cutting reactions (user change ->
+  reload likes/favorites) and keeps a backwards-compatible facade.
+  Repositories are constructor-injected, so everything is testable with fakes.
 - **Presentation** holds pages/widgets; it reads/writes through `appState`.
 
 ## Setup
-Supabase URL/key are constants at the top of `lib/main.dart`.
+Supabase URL/key are injected at build time (never committed). Copy
+`env/supabase.example.json` to `env/supabase.json` (git-ignored) and fill it in.
 
 ```sh
 flutter pub get
-flutter run              # debug on a connected device/emulator
+flutter run --dart-define-from-file=env/supabase.json
 ```
 
 ## Build / test
 ```sh
 flutter analyze              # lint
 flutter test                 # unit tests
-flutter build apk --release  # Android APK
+flutter build apk --release --dart-define-from-file=env/supabase.json
 ```

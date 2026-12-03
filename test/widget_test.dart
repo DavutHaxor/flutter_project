@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:TechBlog/core/theme/app_colors.dart';
-import 'package:TechBlog/state/app_state.dart';
+import 'package:techblog/core/theme/app_colors.dart';
+import 'package:techblog/core/theme/theme_controller.dart';
 
 void main() {
   group('AppColors', () {
@@ -27,9 +27,9 @@ void main() {
     });
   });
 
-  group('AppState.themeMode', () {
+  group('ThemeController.themeMode', () {
     test('light and dark are explicit; system falls back to brightness', () {
-      final state = AppState();
+      final state = ThemeController();
 
       state.themeMode = ThemeMode.light;
       expect(state.isDark, isFalse);
