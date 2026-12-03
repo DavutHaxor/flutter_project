@@ -71,6 +71,15 @@ flutter pub get
 flutter run --dart-define-from-file=env/supabase.json
 ```
 
+## Mascot art
+- Owl drawing: `assets/branding/byte_source.jpg` (plain paper background).
+  `flutter test tool/generate_icons_test.dart` rebuilds `byte.png` and all
+  launcher icons from it.
+- Owl video -> transparent animated WebP (needs ffmpeg:
+  `winget install --id Gyan.FFmpeg -e`):
+  `.	oolideo_to_webp.ps1 -Video path	oyte_knock.mp4`
+  writes `assets/branding/byte_knock.webp`.
+
 ## Build / test
 ```sh
 flutter analyze              # lint
