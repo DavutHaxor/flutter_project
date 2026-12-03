@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthResponse, User;
 
+import 'package:techblog/core/theme/theme_controller.dart';
 import 'package:techblog/features/auth/data/auth_repository.dart';
 
 import 'package:techblog/features/follows/data/follow_repository.dart';
@@ -366,6 +367,19 @@ void main() {
         () => state.createPost(title: 't', body: 'b', category: 'web'),
         throwsStateError,
       );
+    });
+  });
+
+  group('ThemeController', () {
+    test('firstLaunch is true only once', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      final a = ThemeController();
+      await a.init();
+      expect(a.firstLaunch, isTrue);
+      final b = ThemeController();
+      await b.init();
+      expect(b.firstLaunch, isFalse);
     });
   });
 }

@@ -18,6 +18,11 @@ enum SplashStyle {
 class ThemeController extends ChangeNotifier {
   static const _themeKey = 'theme_mode';
   static const _splashKey = 'splash_style';
+  static const _seenKey = 'full_splash_seen';
+
+  /// True only on the first launch after install: the launch animation
+  /// then plays in full instead of leaving once the feed is ready.
+  bool firstLaunch = false;
 
   ThemeMode themeMode = ThemeMode.system;
   SplashStyle splashStyle = SplashStyle.knock;
@@ -42,6 +47,8 @@ class ThemeController extends ChangeNotifier {
         orElse: () => ThemeMode.system,
       );
     }
+    firstLaunch = !(prefs.getBool(_seenKey) ?? false);
+    if (firstLaunch) await prefs.setBool(_seenKey, true);
     splashStyle = SplashStyle.values.firstWhere(
       (v) => v.name == prefs.getString(_splashKey),
       orElse: () => SplashStyle.knock,
