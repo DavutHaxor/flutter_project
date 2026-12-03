@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/shell/root_shell.dart';
+import 'features/splash/splash_gate.dart';
 import 'state/app_state.dart';
 
 // ============================================================
@@ -66,7 +67,7 @@ class _TechBlogAppState extends State<TechBlogApp>
           theme: buildAppTheme(Brightness.light),
           darkTheme: buildAppTheme(Brightness.dark),
           themeMode: appState.theme.themeMode,
-          home: const RootShell(),
+          home: const SplashGate(child: RootShell()),
         );
       },
     );

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'owl_mascot.dart';
 
 // ============================================================
-// 🔷 APP LOGO — gradient tile with a "</>" mark + wordmark
+// 🦉 APP LOGO — Byte the owl on a paper tile + wordmark
 // ============================================================
+/// Same look as the launcher icon (tool/generate_icons_test.dart).
 class AppLogoMark extends StatelessWidget {
   final double size;
   const AppLogoMark({super.key, this.size = 34});
@@ -15,57 +17,20 @@ class AppLogoMark extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: AppColors.brandGradient,
+        color: const Color(0xFFF6F5F2), // paper, in both themes like the icon
         borderRadius: BorderRadius.circular(size * 0.3),
         boxShadow: [
           BoxShadow(
-            color: AppColors.indigo.withValues(alpha: 0.35),
-            blurRadius: size * 0.35,
-            offset: Offset(0, size * 0.12),
+            color: AppColors.indigo.withValues(alpha: 0.28),
+            blurRadius: size * 0.3,
+            offset: Offset(0, size * 0.1),
           ),
         ],
       ),
-      child: CustomPaint(painter: _MarkPainter()),
+      alignment: Alignment.center,
+      child: OwlImage(size: size * 0.86),
     );
   }
-}
-
-class _MarkPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width;
-    final p = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.09
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    // "<"
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * 0.36, w * 0.32)
-        ..lineTo(w * 0.20, w * 0.50)
-        ..lineTo(w * 0.36, w * 0.68),
-      p,
-    );
-    // ">"
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * 0.64, w * 0.32)
-        ..lineTo(w * 0.80, w * 0.50)
-        ..lineTo(w * 0.64, w * 0.68),
-      p,
-    );
-    // "/" in coral accent
-    canvas.drawLine(
-      Offset(w * 0.56, w * 0.28),
-      Offset(w * 0.44, w * 0.72),
-      p..color = const Color(0xFFFFB199),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class AppLogo extends StatelessWidget {
