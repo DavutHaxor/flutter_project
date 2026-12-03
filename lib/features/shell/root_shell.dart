@@ -54,15 +54,26 @@ class _RootShellState extends State<RootShell> {
       },
       child: Scaffold(
         body: IndexedStack(index: _index, children: _pages),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface.withValues(alpha: 0.95),
-            border: Border(top: BorderSide(color: AppColors.slate200)),
-          ),
-          child: SafeArea(
-            top: false,
+        extendBody: true,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: AppColors.slate200),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
             child: NavigationBar(
-              height: 64,
+              height: 66,
               selectedIndex: _index,
               onDestinationSelected: (i) {
                 appState.selectCategory(null);
@@ -70,18 +81,18 @@ class _RootShellState extends State<RootShell> {
               },
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.article_outlined),
-                  selectedIcon: Icon(Icons.article),
-                  label: 'News',
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view),
-                  label: 'Categories',
+                  icon: Icon(Icons.explore_outlined),
+                  selectedIcon: Icon(Icons.explore_rounded),
+                  label: 'Explore',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
                   label: 'Profile',
                 ),
               ],

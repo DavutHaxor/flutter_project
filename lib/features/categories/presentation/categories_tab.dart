@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_top_bar.dart';
+import '../../../core/widgets/owl_mascot.dart';
 import '../../../state/app_state.dart';
 import '../../posts/presentation/search_page.dart';
 import '../../posts/presentation/widgets/post_card.dart';
@@ -57,45 +58,63 @@ class _CategoriesTabState extends State<CategoriesTab> {
 
   Widget _categoriesGrid() {
     return GridView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 1.4,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        childAspectRatio: 1.05,
       ),
       itemCount: categories.length,
       itemBuilder: (_, i) {
         final c = categories[i];
+        final color = AppColors.category(c.id);
         final count =
             appState.posts.where((p) => p.category == c.id).length;
-        return GestureDetector(
-          onTap: () => appState.selectCategory(c.id),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(c.emoji, style: const TextStyle(fontSize: 28)),
-                const Spacer(),
-                Text(c.name,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 14)),
-                Text('$count posts',
-                    style: TextStyle(
-                        fontSize: 11, color: AppColors.slate400)),
-              ],
+        return Material(
+          color: color.withValues(alpha: AppColors.dark ? 0.22 : 0.12),
+          borderRadius: BorderRadius.circular(26),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(26),
+            onTap: () => appState.selectCategory(c.id),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(c.emoji,
+                            style: const TextStyle(fontSize: 24)),
+                      ),
+                      const Spacer(),
+                      Icon(Icons.arrow_outward_rounded,
+                          size: 20, color: color),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(c.name,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          letterSpacing: -0.3,
+                          color: AppColors.slate900)),
+                  const SizedBox(height: 2),
+                  Text('$count ${count == 1 ? 'story' : 'stories'}',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: color)),
+                ],
+              ),
             ),
           ),
         );
@@ -108,15 +127,16 @@ class _CategoriesTabState extends State<CategoriesTab> {
         .where((p) => p.category == appState.selectedCategory)
         .toList();
     if (filtered.isEmpty) {
-      return Center(
-        child: Text('No posts in this category yet.',
-            style: TextStyle(color: AppColors.slate400)),
+      return const Center(
+        child: OwlEmptyState('No posts in this category yet.'),
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
       itemCount: filtered.length,
-      itemBuilder: (_, i) => PostCard(post: filtered[i]),
+      itemBuilder: (_, i) => i == 0
+          ? PostCard(post: filtered[i])
+          : PostListTile(post: filtered[i]),
     );
   }
 }

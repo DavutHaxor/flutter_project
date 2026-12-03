@@ -369,7 +369,7 @@ class _ProfileTabState extends State<ProfileTab> {
           Text('No liked posts yet.',
               style: TextStyle(fontSize: 13, color: AppColors.slate400))
         else
-          ...liked.map((p) => PostCard(post: p)),
+          ...liked.map((p) => PostListTile(post: p)),
 
         const SizedBox(height: 24),
         Text(

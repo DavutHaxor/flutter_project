@@ -177,7 +177,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                     ),
                   )
                 else
-                  ..._authorPosts.map((p) => PostCard(post: p)),
+                  ..._authorPosts.map((p) => PostListTile(post: p)),
               ],
             ),
     );

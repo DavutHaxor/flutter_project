@@ -144,7 +144,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
           );
         }
-        return PostCard(post: results[i - 1]);
+        return PostListTile(post: results[i - 1]);
       },
     );
   }

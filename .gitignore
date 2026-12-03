@@ -52,3 +52,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local build-time secrets (see env/supabase.example.json)
+/env/*.json
+!/env/*.example.json
