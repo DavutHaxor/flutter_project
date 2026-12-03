@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../state/app_state.dart';
 import '../auth/presentation/profile_tab.dart';
-import '../categories/presentation/categories_tab.dart';
+import '../follows/presentation/following_tab.dart';
 import '../posts/presentation/news_tab.dart';
 
 // ============================================================
@@ -16,47 +15,22 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
-  /// Only the state this screen renders. (Theme changes rebuild the whole
-  /// tree from TechBlogApp, so the theme is not listed here.)
-  final Listenable _deps = Listenable.merge([
-    appState.categorySelection,
-  ]);
-
   int _index = 0;
 
   final _pages = const [
     NewsTab(),
-    CategoriesTab(),
+    FollowingTab(),
     ProfileTab(),
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _deps.addListener(_refresh);
-  }
-
-  @override
-  void dispose() {
-    _deps.removeListener(_refresh);
-    super.dispose();
-  }
-
-  void _refresh() => setState(() {});
-
-  @override
   Widget build(BuildContext context) {
     return PopScope(
-      // System back: leave an open category first, then a non-News tab,
-      // only closing the app from the News tab with nothing open.
-      canPop: _index == 0 && appState.categorySelection.selected == null,
+      // System back: go to Home first, close the app only from Home.
+      canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (appState.categorySelection.selected != null) {
-          appState.categorySelection.select(null);
-        } else if (_index != 0) {
-          setState(() => _index = 0);
-        }
+        if (_index != 0) setState(() => _index = 0);
       },
       child: Scaffold(
         body: IndexedStack(index: _index, children: _pages),
@@ -81,10 +55,7 @@ class _RootShellState extends State<RootShell> {
             child: NavigationBar(
               height: 66,
               selectedIndex: _index,
-              onDestinationSelected: (i) {
-                appState.categorySelection.select(null);
-                setState(() => _index = i);
-              },
+              onDestinationSelected: (i) => setState(() => _index = i),
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),
@@ -92,9 +63,9 @@ class _RootShellState extends State<RootShell> {
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.explore_outlined),
-                  selectedIcon: Icon(Icons.explore_rounded),
-                  label: 'Explore',
+                  icon: Icon(Icons.subscriptions_outlined),
+                  selectedIcon: Icon(Icons.subscriptions_rounded),
+                  label: 'Following',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_outline_rounded),

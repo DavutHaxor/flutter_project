@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/image_cache.dart';
 import '../../../state/app_state.dart';
+import '../../follows/presentation/follow_button.dart';
 import '../../categories/models/category.dart';
 import '../../comments/presentation/comment_composer.dart';
 import '../../comments/presentation/comments_section.dart';
@@ -74,7 +75,8 @@ class _PostReaderPageState extends State<PostReaderPage> {
   }
 
   bool get _isOwner =>
-      appState.auth.user?.id != null && appState.auth.user!.id == _post.authorId;
+      appState.auth.user?.id != null &&
+      appState.auth.user!.id == _post.authorId;
 
   /// Authors manage their own posts; admins can manage any post.
   bool get _canManage => _isOwner || appState.auth.isAdmin;
@@ -199,61 +201,75 @@ class _PostReaderPageState extends State<PostReaderPage> {
                       // author row
                       Row(
                         children: [
-                          GestureDetector(
-                            onTap: _post.authorId == null
-                                ? null
-                                : () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => AuthorProfilePage(
-                                        authorId: _post.authorId!,
-                                        authorName: _post.authorName,
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: _post.authorId == null
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => AuthorProfilePage(
+                                          authorId: _post.authorId!,
+                                          authorName: _post.authorName,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.indigo,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    _post.authorName.isNotEmpty
-                                        ? _post.authorName[0].toUpperCase()
-                                        : '?',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    alignment: Alignment.center,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.indigo,
+                                      shape: BoxShape.circle,
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _post.authorName,
+                                    child: Text(
+                                      _post.authorName.isNotEmpty
+                                          ? _post.authorName[0].toUpperCase()
+                                          : '?',
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 14,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
                                       ),
                                     ),
-                                    Text(
-                                      DateFormat('MMM d, y')
-                                          .format(_post.createdAt),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.slate400,
-                                      ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Flexible(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          _post.authorName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        Text(
+                                          DateFormat('MMM d, y')
+                                              .format(_post.createdAt),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.slate400,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                ],
+                              ),
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          FollowButton(
+                            authorId: _post.authorId,
+                            authorName: _post.authorName,
+                            compact: true,
                           ),
                           const Spacer(),
                           VoteControl(_post.id),

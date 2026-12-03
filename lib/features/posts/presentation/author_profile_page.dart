@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../state/app_state.dart';
+import '../../follows/presentation/follow_button.dart';
 import '../data/post_repository.dart';
 import '../models/post.dart';
 import 'widgets/post_card.dart';
@@ -27,7 +28,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   /// tree from TechBlogApp, so the theme is not listed here.)
   final Listenable _deps = Listenable.merge([
     appState.auth,
-    appState.favorites,
+    appState.follows,
   ]);
 
   final _posts = const PostRepository();
@@ -57,23 +58,8 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _toggleFavorite() async {
-    if (!appState.auth.isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to favourite authors')),
-      );
-      return;
-    }
-    await appState.favorites.toggle(
-      authorId: widget.authorId,
-      authorName: widget.authorName,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isFavorite = appState.favorites.isFavorite(widget.authorId);
-    final isSelf = appState.auth.user?.id == widget.authorId;
 
     return Scaffold(
       backgroundColor: AppColors.slate50,
@@ -146,27 +132,10 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           ],
                         ),
                       ),
-                      if (!isSelf)
-                        Material(
-                          color: isFavorite
-                              ? Colors.red.withValues(alpha: 0.08)
-                              : AppColors.slate100,
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            tooltip: isFavorite
-                                ? 'Remove from favourite authors'
-                                : 'Add to favourite authors',
-                            onPressed: _toggleFavorite,
-                            icon: Icon(
-                              isFavorite
-                                  ? Icons.favorite
-                                  : Icons.favorite_border,
-                              color: isFavorite
-                                  ? Colors.red
-                                  : AppColors.slate600,
-                            ),
-                          ),
-                        ),
+                      FollowButton(
+                        authorId: widget.authorId,
+                        authorName: widget.authorName,
+                      ),
                     ],
                   ),
                 ),

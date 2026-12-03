@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../state/app_state.dart';
+import '../../follows/presentation/follow_button.dart';
 import '../../posts/models/favorite_author.dart';
 import '../../posts/presentation/author_profile_page.dart';
 import '../../posts/presentation/search_page.dart';
@@ -26,7 +28,7 @@ class _ProfileTabState extends State<ProfileTab> {
     appState.postsController,
     appState.votes,
     appState.bookmarks,
-    appState.favorites,
+    appState.follows,
   ]);
 
   final _username = TextEditingController();
@@ -186,6 +188,23 @@ class _ProfileTabState extends State<ProfileTab> {
                     showSelectedIcon: false,
                     onSelectionChanged: (selection) =>
                         appState.theme.setThemeMode(selection.first),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Launch animation',
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.slate400)),
+                  const SizedBox(height: 6),
+                  SegmentedButton<SplashStyle>(
+                    segments: const [
+                      ButtonSegment(
+                          value: SplashStyle.knock, label: Text('🦉 Knock')),
+                      ButtonSegment(
+                          value: SplashStyle.pixels, label: Text('👾 Pixels')),
+                    ],
+                    selected: {appState.theme.splashStyle},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) =>
+                        appState.theme.setSplashStyle(selection.first),
                   ),
                 ],
               ),
@@ -400,15 +419,15 @@ class _ProfileTabState extends State<ProfileTab> {
 
         const SizedBox(height: 24),
         Text(
-          '✍️ Favourite Authors (${appState.favorites.favoriteAuthors.length})',
+          '🔔 Following (${appState.follows.following.length})',
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 10),
-        if (appState.favorites.favoriteAuthors.isEmpty)
-          Text('No favourite authors yet.',
+        if (appState.follows.following.isEmpty)
+          Text('You are not following anyone yet.',
               style: TextStyle(fontSize: 13, color: AppColors.slate400))
         else
-          ...appState.favorites.favoriteAuthors.map(_favoriteAuthorTile),
+          ...appState.follows.following.map(_followedAuthorTile),
 
         const SizedBox(height: 24),
         // delete account
@@ -434,7 +453,7 @@ class _ProfileTabState extends State<ProfileTab> {
     );
   }
 
-  Widget _favoriteAuthorTile(FavoriteAuthor author) {
+  Widget _followedAuthorTile(FavoriteAuthor author) {
     final postCount =
         appState.postsController.posts.where((p) => p.authorId == author.id).length;
     final initial =
@@ -478,13 +497,10 @@ class _ProfileTabState extends State<ProfileTab> {
           '$postCount post${postCount == 1 ? '' : 's'}',
           style: TextStyle(fontSize: 11, color: AppColors.slate400),
         ),
-        trailing: IconButton(
-          tooltip: 'Remove from favourite authors',
-          icon: const Icon(Icons.favorite, color: Colors.red),
-          onPressed: () => appState.favorites.toggle(
-            authorId: author.id,
-            authorName: author.name,
-          ),
+        trailing: FollowButton(
+          authorId: author.id,
+          authorName: author.name,
+          compact: true,
         ),
       ),
     );

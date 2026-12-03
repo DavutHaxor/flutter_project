@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/theme_controller.dart';
 import 'knock_splash.dart';
+import 'pixel_splash.dart';
 
 // ============================================================
 // 🚪 SPLASH GATE — plays the splash over the app, then fades it out
@@ -9,7 +11,12 @@ import 'knock_splash.dart';
 /// loading while the owl knocks.
 class SplashGate extends StatefulWidget {
   final Widget child;
-  const SplashGate({super.key, required this.child});
+  final SplashStyle style;
+  const SplashGate({
+    super.key,
+    required this.child,
+    this.style = SplashStyle.knock,
+  });
 
   @override
   State<SplashGate> createState() => _SplashGateState();
@@ -18,6 +25,8 @@ class SplashGate extends StatefulWidget {
 class _SplashGateState extends State<SplashGate> {
   bool _fading = false;
   bool _gone = false;
+
+  void _done() => setState(() => _fading = true);
 
   @override
   Widget build(BuildContext context) {
@@ -32,9 +41,10 @@ class _SplashGateState extends State<SplashGate> {
               duration: const Duration(milliseconds: 350),
               curve: Curves.easeOut,
               onEnd: () => setState(() => _gone = true),
-              child: KnockSplash(
-                onDone: () => setState(() => _fading = true),
-              ),
+              child: switch (widget.style) {
+                SplashStyle.knock => KnockSplash(onDone: _done),
+                SplashStyle.pixels => PixelSplash(onDone: _done),
+              },
             ),
           ),
       ],

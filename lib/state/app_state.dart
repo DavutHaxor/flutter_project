@@ -1,12 +1,12 @@
 import '../core/theme/theme_controller.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/state/auth_controller.dart';
-import '../features/categories/state/category_selection.dart';
 import '../features/posts/data/bookmark_repository.dart';
 import '../features/posts/data/post_repository.dart';
 import '../features/posts/data/vote_repository.dart';
 import '../features/posts/state/bookmarks_controller.dart';
-import '../features/posts/state/favorites_controller.dart';
+import '../features/follows/data/follow_repository.dart';
+import '../features/follows/state/follows_controller.dart';
 import '../features/posts/state/posts_controller.dart';
 import '../features/posts/state/votes_controller.dart';
 
@@ -23,13 +23,13 @@ class AppState {
     AuthRepository? authRepository,
     VoteRepository? voteRepository,
     BookmarkRepository? bookmarkRepository,
+    FollowRepository? followRepository,
   })  : auth = AuthController(repository: authRepository),
         postsController = PostsController(repository: postRepository),
         votes = VotesController(repository: voteRepository),
         bookmarks = BookmarksController(repository: bookmarkRepository),
-        favorites = FavoritesController(),
-        theme = ThemeController(),
-        categorySelection = CategorySelection() {
+        follows = FollowsController(repository: followRepository),
+        theme = ThemeController() {
     auth.addListener(_onAuthChanged);
     postsController.addListener(_onPostsChanged);
   }
@@ -38,9 +38,8 @@ class AppState {
   final PostsController postsController;
   final VotesController votes;
   final BookmarksController bookmarks;
-  final FavoritesController favorites;
+  final FollowsController follows;
   final ThemeController theme;
-  final CategorySelection categorySelection;
 
   String? _lastUserId;
   Object? _lastPosts;
@@ -52,7 +51,7 @@ class AppState {
     _lastUserId = id;
     votes.setUser(id);
     bookmarks.setUser(id);
-    favorites.setUser(id);
+    follows.setUser(id);
   }
 
   /// Refreshes scores whenever a fresh post list arrives.
@@ -71,9 +70,8 @@ class AppState {
       postsController,
       votes,
       bookmarks,
-      favorites,
+      follows,
       theme,
-      categorySelection,
     ]) {
       c.dispose();
     }

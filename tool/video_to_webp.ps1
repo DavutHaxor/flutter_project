@@ -13,6 +13,8 @@
 #>
 param(
   [Parameter(Mandatory = $true)] [string] $Video,
+  [double] $Start = 0,      # seconds to skip at the beginning
+  [double] $Duration = 0,   # seconds to keep (0 = until the end)
   [string] $Output = "assets/branding/byte_knock.webp",
   [int] $Fps = 24,
   [int] $Size = 512,        # output is Size x Size pixels
@@ -40,7 +42,9 @@ New-Item -ItemType Directory -Path $frames, $cut | Out-Null
 try {
   Write-Host "1/3 Extracting frames ($Fps fps, ${Size}px square)..."
   # Center-crop to a square, then scale.
-  & $ffmpeg -hide_banner -loglevel error -i $Video `
+  $trim = @('-ss', "$Start")
+  if ($Duration -gt 0) { $trim += @('-t', "$Duration") }
+  & $ffmpeg -hide_banner -loglevel error @trim -i $Video `
     -vf "fps=$Fps,crop='min(iw,ih)':'min(iw,ih)',scale=${Size}:${Size}:flags=lanczos" `
     (Join-Path $frames "%04d.png")
   if ($LASTEXITCODE -ne 0) { throw "ffmpeg frame extraction failed" }

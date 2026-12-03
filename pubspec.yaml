@@ -64,6 +64,7 @@ flutter:
 
   assets:
     - assets/branding/byte.png
+    - assets/branding/byte_knock.webp
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -67,7 +67,11 @@ class _TechBlogAppState extends State<TechBlogApp>
           theme: buildAppTheme(Brightness.light),
           darkTheme: buildAppTheme(Brightness.dark),
           themeMode: appState.theme.themeMode,
-          home: const SplashGate(child: RootShell()),
+          home: SplashGate(
+            // Read once: a change in Profile applies on the next launch.
+            style: appState.theme.splashStyle,
+            child: const RootShell(),
+          ),
         );
       },
     );

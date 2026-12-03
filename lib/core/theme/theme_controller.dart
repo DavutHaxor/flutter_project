@@ -6,10 +6,21 @@ import 'app_colors.dart';
 // ============================================================
 // 🎨 THEME CONTROLLER — System / Light / Dark, persisted
 // ============================================================
+/// Which owl animation plays at launch.
+enum SplashStyle {
+  /// The owl video knocks on the glass with its wing.
+  knock,
+
+  /// The owl pecks the glass and crumbles into falling pixels.
+  pixels,
+}
+
 class ThemeController extends ChangeNotifier {
   static const _themeKey = 'theme_mode';
+  static const _splashKey = 'splash_style';
 
   ThemeMode themeMode = ThemeMode.system;
+  SplashStyle splashStyle = SplashStyle.knock;
   bool _platformDark = false;
 
   /// Effective dark state: an explicit Light/Dark choice wins, otherwise
@@ -31,8 +42,21 @@ class ThemeController extends ChangeNotifier {
         orElse: () => ThemeMode.system,
       );
     }
+    splashStyle = SplashStyle.values.firstWhere(
+      (v) => v.name == prefs.getString(_splashKey),
+      orElse: () => SplashStyle.knock,
+    );
     AppColors.dark = isDark;
     notifyListeners();
+  }
+
+  /// Persists the launch animation; takes effect on the next start.
+  Future<void> setSplashStyle(SplashStyle style) async {
+    if (splashStyle == style) return;
+    splashStyle = style;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_splashKey, style.name);
   }
 
   /// Applies and persists a theme choice.

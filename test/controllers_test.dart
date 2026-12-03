@@ -8,16 +8,40 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import 'package:techblog/features/auth/data/auth_repository.dart';
 
-import 'package:techblog/features/categories/state/category_selection.dart';
+import 'package:techblog/features/follows/data/follow_repository.dart';
+import 'package:techblog/features/follows/state/follows_controller.dart';
 import 'package:techblog/features/posts/data/bookmark_repository.dart';
+import 'package:techblog/features/posts/models/favorite_author.dart';
 import 'package:techblog/features/posts/data/post_repository.dart';
 import 'package:techblog/features/posts/data/vote_repository.dart';
 import 'package:techblog/features/posts/models/post.dart';
 import 'package:techblog/features/posts/state/bookmarks_controller.dart';
-import 'package:techblog/features/posts/state/favorites_controller.dart';
 import 'package:techblog/features/posts/state/posts_controller.dart';
 import 'package:techblog/features/posts/state/votes_controller.dart';
 import 'package:techblog/state/app_state.dart';
+
+class _FakeFollowRepository implements FollowRepository {
+  final rows = <String, List<FavoriteAuthor>>{};
+  bool fail = false;
+
+  @override
+  Future<List<FavoriteAuthor>> fetchFollowing(String userId) async =>
+      List.of(rows[userId] ?? const []);
+
+  @override
+  Future<void> follow(String userId, FavoriteAuthor author) async {
+    if (fail) throw Exception('offline');
+    final list = rows.putIfAbsent(userId, () => []);
+    list.removeWhere((a) => a.id == author.id);
+    list.insert(0, author);
+  }
+
+  @override
+  Future<void> unfollow(String userId, String authorId) async {
+    if (fail) throw Exception('offline');
+    rows[userId]?.removeWhere((a) => a.id == authorId);
+  }
+}
 
 class _FakePostRepository implements PostRepository {
   final deleted = <String>[];
@@ -224,25 +248,48 @@ void main() {
     });
   });
 
-  group('FavoritesController', () {
-    test('persists favorites per user', () async {
-      final favs = FavoritesController();
-      await favs.setUser('u1');
-      await favs.toggle(authorId: 'a1', authorName: 'Ada');
-      expect(favs.isFavorite('a1'), isTrue);
+  group('FollowsController', () {
+    test('follows per user, newest first, and unfollows', () async {
+      final repo = _FakeFollowRepository();
+      final f = FollowsController(repository: repo);
+      await f.setUser('u1');
+      await f.toggle(authorId: 'a1', authorName: 'Ada');
+      await f.toggle(authorId: 'a2', authorName: 'Linus');
+      expect(f.following.map((a) => a.id), ['a2', 'a1']);
 
-      await favs.setUser('u2');
-      expect(favs.favoriteAuthors, isEmpty);
+      await f.setUser('u2');
+      expect(f.following, isEmpty);
 
-      await favs.setUser('u1');
-      expect(favs.favoriteAuthors.single.name, 'Ada');
+      await f.setUser('u1');
+      expect(f.followingIds, {'a1', 'a2'});
+      await f.toggle(authorId: 'a1', authorName: 'Ada');
+      expect(f.isFollowing('a1'), isFalse);
+      expect(repo.rows['u1']!.map((a) => a.id), ['a2']);
     });
 
-    test('cannot favorite yourself', () async {
-      final favs = FavoritesController();
-      await favs.setUser('u1');
-      await favs.toggle(authorId: 'u1', authorName: 'Me');
-      expect(favs.favoriteAuthors, isEmpty);
+    test('cannot follow yourself; failures roll back', () async {
+      final repo = _FakeFollowRepository();
+      final f = FollowsController(repository: repo);
+      await f.setUser('u1');
+      await f.toggle(authorId: 'u1', authorName: 'Me');
+      expect(f.following, isEmpty);
+
+      repo.fail = true;
+      await expectLater(
+          f.toggle(authorId: 'a1', authorName: 'Ada'), throwsException);
+      expect(f.isFollowing('a1'), isFalse);
+    });
+
+    test('uploads old local favourites once', () async {
+      SharedPreferences.setMockInitialValues({
+        'favorite_authors_u1': '[{"id":"a9","name":"Grace"}]',
+      });
+      final repo = _FakeFollowRepository();
+      final f = FollowsController(repository: repo);
+      await f.setUser('u1');
+      expect(f.following.single.name, 'Grace');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('favorite_authors_u1'), isNull);
     });
   });
 
@@ -257,21 +304,8 @@ void main() {
     });
   });
 
-  group('CategorySelection', () {
-    test('notifies only on change', () {
-      final sel = CategorySelection();
-      var calls = 0;
-      sel.addListener(() => calls++);
-      sel.select('web');
-      sel.select('web');
-      sel.select(null);
-      expect(calls, 2);
-      expect(sel.selected, isNull);
-    });
-  });
-
   group('AppState', () {
-    test('signing in and out reloads votes, bookmarks, favorites, role',
+    test('signing in and out reloads votes, bookmarks, follows, role',
         () async {
       final votes = _FakeVoteRepository()..votes['u1'] = {'p1': 1};
       final bookmarks = _FakeBookmarkRepository()..saved['u1'] = ['p2'];
@@ -280,23 +314,22 @@ void main() {
         authRepository: _FakeAuthRepository(),
         voteRepository: votes,
         bookmarkRepository: bookmarks,
+        followRepository: _FakeFollowRepository()
+          ..rows['u1'] = [const FavoriteAuthor(id: 'a1', name: 'Ada')],
       );
-      await state.favorites.setUser('u1');
-      await state.favorites.toggle(authorId: 'a1', authorName: 'Ada');
-      await state.favorites.setUser(null);
 
       state.auth.setUser(_user('u1'));
       await pumpEventQueue();
       expect(state.votes.myVoteOn('p1'), 1);
       expect(state.bookmarks.savedIds, ['p2']);
-      expect(state.favorites.isFavorite('a1'), isTrue);
+      expect(state.follows.isFollowing('a1'), isTrue);
       expect(state.auth.isWriter, isTrue);
 
       await state.auth.logout();
       await pumpEventQueue();
       expect(state.votes.myVotes, isEmpty);
       expect(state.bookmarks.savedIds, isEmpty);
-      expect(state.favorites.favoriteAuthors, isEmpty);
+      expect(state.follows.following, isEmpty);
       expect(state.auth.role, isNull);
     });
 
