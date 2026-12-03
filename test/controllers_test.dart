@@ -9,18 +9,18 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'package:techblog/features/auth/data/auth_repository.dart';
 
 import 'package:techblog/features/categories/state/category_selection.dart';
+import 'package:techblog/features/posts/data/bookmark_repository.dart';
 import 'package:techblog/features/posts/data/post_repository.dart';
+import 'package:techblog/features/posts/data/vote_repository.dart';
 import 'package:techblog/features/posts/models/post.dart';
+import 'package:techblog/features/posts/state/bookmarks_controller.dart';
 import 'package:techblog/features/posts/state/favorites_controller.dart';
-import 'package:techblog/features/posts/state/likes_controller.dart';
 import 'package:techblog/features/posts/state/posts_controller.dart';
+import 'package:techblog/features/posts/state/votes_controller.dart';
 import 'package:techblog/state/app_state.dart';
 
 class _FakePostRepository implements PostRepository {
-  final liked = <String, Set<String>>{};
-  final likeCalls = <String>[];
   final deleted = <String>[];
-  final pendingLikes = <String, Completer<Set<String>>>{};
   List<Post> posts = [];
 
   @override
@@ -28,21 +28,6 @@ class _FakePostRepository implements PostRepository {
 
   @override
   Future<List<Post>> fetchPostsByAuthor(String authorId) async => [];
-
-  @override
-  Future<Set<String>> fetchLikedPostIds(String userId) {
-    final pending = pendingLikes[userId];
-    if (pending != null) return pending.future;
-    return Future.value({...?liked[userId]});
-  }
-
-  @override
-  Future<void> like(String userId, String postId) async =>
-      likeCalls.add('like $userId $postId');
-
-  @override
-  Future<void> unlike(String userId, String postId) async =>
-      likeCalls.add('unlike $userId $postId');
 
   @override
   Future<void> createPost({
@@ -65,6 +50,46 @@ class _FakePostRepository implements PostRepository {
 
   @override
   Future<void> deletePost(String postId) async => deleted.add(postId);
+}
+
+class _FakeVoteRepository implements VoteRepository {
+  Map<String, int> scores = {};
+  final votes = <String, Map<String, int>>{};
+  final calls = <String>[];
+  final pending = <String, Completer<Map<String, int>>>{};
+  bool fail = false;
+
+  @override
+  Future<Map<String, int>> fetchScores() async => Map.of(scores);
+
+  @override
+  Future<Map<String, int>> fetchMyVotes(String userId) =>
+      pending[userId]?.future ?? Future.value(Map.of(votes[userId] ?? {}));
+
+  @override
+  Future<void> setVote(String userId, String postId, int value) async {
+    if (fail) throw Exception('offline');
+    calls.add('$postId=$value');
+  }
+}
+
+class _FakeBookmarkRepository implements BookmarkRepository {
+  final saved = <String, List<String>>{};
+  bool fail = false;
+
+  @override
+  Future<List<String>> fetchSavedPostIds(String userId) async =>
+      List.of(saved[userId] ?? const []);
+
+  @override
+  Future<void> save(String userId, String postId) async {
+    if (fail) throw Exception('offline');
+  }
+
+  @override
+  Future<void> unsave(String userId, String postId) async {
+    if (fail) throw Exception('offline');
+  }
 }
 
 class _FakeAuthRepository implements AuthRepository {
@@ -117,40 +142,85 @@ Post _post(String id) => Post(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  group('LikesController', () {
-    test('loads the user\'s likes and toggles them', () async {
-      final repo = _FakePostRepository()..liked['u1'] = {'p1'};
-      final likes = LikesController(repository: repo);
+  group('VotesController', () {
+    test('up, switch to down, press again to clear (Reddit rules)', () async {
+      final repo = _FakeVoteRepository()..scores = {'p1': 10};
+      final v = VotesController(repository: repo);
+      await v.loadScores();
+      await v.setUser('u1');
 
-      await likes.setUser('u1');
-      expect(likes.likedIds, {'p1'});
+      await v.upvote('p1');
+      expect((v.myVoteOn('p1'), v.scoreOf('p1')), (1, 11));
 
-      await likes.toggle('p1');
-      await likes.toggle('p2');
-      expect(likes.likedIds, {'p2'});
-      expect(repo.likeCalls, ['unlike u1 p1', 'like u1 p2']);
+      await v.downvote('p1');
+      expect((v.myVoteOn('p1'), v.scoreOf('p1')), (-1, 9));
+
+      await v.downvote('p1');
+      expect((v.myVoteOn('p1'), v.scoreOf('p1')), (0, 10));
+      expect(repo.calls, ['p1=1', 'p1=-1', 'p1=0']);
     });
 
-    test('ignores toggles while signed out', () async {
-      final repo = _FakePostRepository();
-      final likes = LikesController(repository: repo);
-      await likes.toggle('p1');
-      expect(likes.likedIds, isEmpty);
-      expect(repo.likeCalls, isEmpty);
+    test('rolls back the optimistic vote when saving fails', () async {
+      final repo = _FakeVoteRepository()..fail = true;
+      final v = VotesController(repository: repo);
+      await v.setUser('u1');
+
+      await expectLater(v.upvote('p1'), throwsException);
+      expect(v.myVoteOn('p1'), 0);
+      expect(v.scoreOf('p1'), 0);
+    });
+
+    test('ignores votes while signed out', () async {
+      final repo = _FakeVoteRepository();
+      final v = VotesController(repository: repo);
+      await v.upvote('p1');
+      expect(v.scoreOf('p1'), 0);
+      expect(repo.calls, isEmpty);
     });
 
     test('drops a stale load when the user changes mid-flight', () async {
-      final repo = _FakePostRepository();
-      final slow = Completer<Set<String>>();
-      repo.pendingLikes['old'] = slow;
-      final likes = LikesController(repository: repo);
+      final repo = _FakeVoteRepository();
+      final slow = Completer<Map<String, int>>();
+      repo.pending['old'] = slow;
+      final v = VotesController(repository: repo);
 
-      final first = likes.setUser('old');
-      await likes.setUser(null);
-      slow.complete({'leaked'});
+      final first = v.setUser('old');
+      await v.setUser(null);
+      slow.complete({'leaked': 1});
       await first;
 
-      expect(likes.likedIds, isEmpty);
+      expect(v.myVotes, isEmpty);
+    });
+
+    test('upvotedIds lists only positive votes', () async {
+      final repo = _FakeVoteRepository()
+        ..votes['u1'] = {'a': 1, 'b': -1, 'c': 1};
+      final v = VotesController(repository: repo);
+      await v.setUser('u1');
+      expect(v.upvotedIds.toSet(), {'a', 'c'});
+    });
+  });
+
+  group('BookmarksController', () {
+    test('newest save comes first; unsave removes it', () async {
+      final repo = _FakeBookmarkRepository()..saved['u1'] = ['old'];
+      final b = BookmarksController(repository: repo);
+      await b.setUser('u1');
+
+      await b.toggle('new');
+      expect(b.savedIds, ['new', 'old']);
+
+      await b.toggle('old');
+      expect(b.savedIds, ['new']);
+    });
+
+    test('rolls back when saving fails', () async {
+      final repo = _FakeBookmarkRepository()..fail = true;
+      final b = BookmarksController(repository: repo);
+      await b.setUser('u1');
+
+      await expectLater(b.toggle('p1'), throwsException);
+      expect(b.isSaved('p1'), isFalse);
     });
   });
 
@@ -201,11 +271,15 @@ void main() {
   });
 
   group('AppState', () {
-    test('signing in and out reloads likes, favorites and role', () async {
-      final repo = _FakePostRepository()..liked['u1'] = {'p1'};
+    test('signing in and out reloads votes, bookmarks, favorites, role',
+        () async {
+      final votes = _FakeVoteRepository()..votes['u1'] = {'p1': 1};
+      final bookmarks = _FakeBookmarkRepository()..saved['u1'] = ['p2'];
       final state = AppState(
-        postRepository: repo,
+        postRepository: _FakePostRepository(),
         authRepository: _FakeAuthRepository(),
+        voteRepository: votes,
+        bookmarkRepository: bookmarks,
       );
       await state.favorites.setUser('u1');
       await state.favorites.toggle(authorId: 'a1', authorName: 'Ada');
@@ -213,28 +287,44 @@ void main() {
 
       state.auth.setUser(_user('u1'));
       await pumpEventQueue();
-      expect(state.likes.likedIds, {'p1'});
+      expect(state.votes.myVoteOn('p1'), 1);
+      expect(state.bookmarks.savedIds, ['p2']);
       expect(state.favorites.isFavorite('a1'), isTrue);
       expect(state.auth.isWriter, isTrue);
 
       await state.auth.logout();
       await pumpEventQueue();
-      expect(state.likes.likedIds, isEmpty);
+      expect(state.votes.myVotes, isEmpty);
+      expect(state.bookmarks.savedIds, isEmpty);
       expect(state.favorites.favoriteAuthors, isEmpty);
       expect(state.auth.role, isNull);
     });
 
-    test('deleting a post also forgets its like', () async {
-      final repo = _FakePostRepository()
-        ..posts = [_post('1')]
-        ..liked['u1'] = {'1'};
-      final state = AppState(postRepository: repo);
-      await state.likes.setUser('u1');
+    test('loading posts refreshes scores', () async {
+      final votes = _FakeVoteRepository()..scores = {'1': 42};
+      final state = AppState(
+        postRepository: _FakePostRepository()..posts = [_post('1')],
+        voteRepository: votes,
+      );
+      await state.postsController.load();
+      await pumpEventQueue();
+      expect(state.votes.scoreOf('1'), 42);
+    });
+
+    test('deleting a post forgets its vote and bookmark', () async {
+      final state = AppState(
+        postRepository: _FakePostRepository()..posts = [_post('1')],
+        voteRepository: _FakeVoteRepository()..votes['u1'] = {'1': 1},
+        bookmarkRepository: _FakeBookmarkRepository()..saved['u1'] = ['1'],
+      );
+      await state.votes.setUser('u1');
+      await state.bookmarks.setUser('u1');
       await state.postsController.load();
 
       await state.deletePost('1');
       expect(state.postsController.posts, isEmpty);
-      expect(state.likes.likedIds, isEmpty);
+      expect(state.votes.myVotes, isEmpty);
+      expect(state.bookmarks.savedIds, isEmpty);
     });
 
     test('createPost requires a signed-in user', () {

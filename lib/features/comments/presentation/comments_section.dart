@@ -6,6 +6,8 @@ import '../../../state/app_state.dart';
 import '../../posts/models/post.dart';
 import '../models/comment.dart';
 import '../state/comments_controller.dart';
+import '../state/reactions_controller.dart';
+import 'reaction_bar.dart';
 
 // ============================================================
 // 💬 COMMENTS SECTION
@@ -15,10 +17,14 @@ class CommentsSection extends StatelessWidget {
   final CommentsController controller;
   final Post post;
 
+  /// Emoji reactions under each comment; hidden when null.
+  final ReactionsController? reactions;
+
   const CommentsSection({
     super.key,
     required this.controller,
     required this.post,
+    this.reactions,
   });
 
   @override
@@ -182,6 +188,10 @@ class CommentsSection extends StatelessWidget {
                     color: AppColors.slate900,
                   ),
                 ),
+                if (reactions != null) ...[
+                  const SizedBox(height: 8),
+                  ReactionBar(controller: reactions!, commentId: comment.id),
+                ],
               ],
             ),
           ),

@@ -2,10 +2,13 @@ import '../core/theme/theme_controller.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/state/auth_controller.dart';
 import '../features/categories/state/category_selection.dart';
+import '../features/posts/data/bookmark_repository.dart';
 import '../features/posts/data/post_repository.dart';
+import '../features/posts/data/vote_repository.dart';
+import '../features/posts/state/bookmarks_controller.dart';
 import '../features/posts/state/favorites_controller.dart';
-import '../features/posts/state/likes_controller.dart';
 import '../features/posts/state/posts_controller.dart';
+import '../features/posts/state/votes_controller.dart';
 
 // ============================================================
 // 🧠 APP STATE — composition root over focused controllers
@@ -18,39 +21,56 @@ class AppState {
   AppState({
     PostRepository? postRepository,
     AuthRepository? authRepository,
+    VoteRepository? voteRepository,
+    BookmarkRepository? bookmarkRepository,
   })  : auth = AuthController(repository: authRepository),
         postsController = PostsController(repository: postRepository),
-        likes = LikesController(repository: postRepository),
+        votes = VotesController(repository: voteRepository),
+        bookmarks = BookmarksController(repository: bookmarkRepository),
         favorites = FavoritesController(),
         theme = ThemeController(),
         categorySelection = CategorySelection() {
     auth.addListener(_onAuthChanged);
+    postsController.addListener(_onPostsChanged);
   }
 
   final AuthController auth;
   final PostsController postsController;
-  final LikesController likes;
+  final VotesController votes;
+  final BookmarksController bookmarks;
   final FavoritesController favorites;
   final ThemeController theme;
   final CategorySelection categorySelection;
 
   String? _lastUserId;
+  Object? _lastPosts;
 
   /// Reloads per-user data when the signed-in user changes.
   void _onAuthChanged() {
     final id = auth.user?.id;
     if (id == _lastUserId) return;
     _lastUserId = id;
-    likes.setUser(id);
+    votes.setUser(id);
+    bookmarks.setUser(id);
     favorites.setUser(id);
+  }
+
+  /// Refreshes scores whenever a fresh post list arrives.
+  void _onPostsChanged() {
+    final posts = postsController.posts;
+    if (postsController.loading || identical(posts, _lastPosts)) return;
+    _lastPosts = posts;
+    votes.loadScores();
   }
 
   void dispose() {
     auth.removeListener(_onAuthChanged);
+    postsController.removeListener(_onPostsChanged);
     for (final c in [
       auth,
       postsController,
-      likes,
+      votes,
+      bookmarks,
       favorites,
       theme,
       categorySelection,
@@ -95,10 +115,11 @@ class AppState {
         imageUrl: imageUrl,
       );
 
-  /// Deletes a post and forgets the user's like on it.
+  /// Deletes a post and forgets its votes and bookmark.
   Future<void> deletePost(String postId) async {
     await postsController.delete(postId);
-    likes.forget(postId);
+    votes.forget(postId);
+    bookmarks.forget(postId);
   }
 }
 

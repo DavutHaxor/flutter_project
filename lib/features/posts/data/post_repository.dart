@@ -2,9 +2,9 @@ import '../../../core/config/supabase_config.dart';
 import '../models/post.dart';
 
 // ============================================================
-// 📚 POST REPOSITORY — Supabase access for posts & likes
+// 📚 POST REPOSITORY — Supabase access for posts
 // ============================================================
-/// All reads/writes against the `posts` and `likes` tables live here so the
+/// All reads/writes against the `posts` table live here so the
 /// rest of the app never talks to Supabase directly.
 class PostRepository {
   const PostRepository();
@@ -24,26 +24,6 @@ class PostRepository {
         .eq('author_id', authorId)
         .order('created_at', ascending: false);
     return (data as List).map((e) => Post.fromMap(e)).toList();
-  }
-
-  Future<Set<String>> fetchLikedPostIds(String userId) async {
-    final data =
-        await supabase.from('likes').select('post_id').eq('user_id', userId);
-    return (data as List).map((e) => e['post_id'] as String).toSet();
-  }
-
-  Future<void> like(String userId, String postId) async {
-    await supabase
-        .from('likes')
-        .insert({'user_id': userId, 'post_id': postId});
-  }
-
-  Future<void> unlike(String userId, String postId) async {
-    await supabase
-        .from('likes')
-        .delete()
-        .eq('user_id', userId)
-        .eq('post_id', postId);
   }
 
   Future<void> createPost({

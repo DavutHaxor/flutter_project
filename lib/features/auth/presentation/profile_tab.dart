@@ -24,7 +24,8 @@ class _ProfileTabState extends State<ProfileTab> {
   final Listenable _deps = Listenable.merge([
     appState.auth,
     appState.postsController,
-    appState.likes,
+    appState.votes,
+    appState.bookmarks,
     appState.favorites,
   ]);
 
@@ -109,7 +110,7 @@ class _ProfileTabState extends State<ProfileTab> {
       builder: (_) => AlertDialog(
         title: const Text('Delete account?'),
         content: const Text(
-            'This will permanently delete your account, posts, and likes.'),
+            'This will permanently delete your account, posts, votes and saved posts.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -279,9 +280,15 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   Widget _signedIn() {
-    // ✅ FIX: liked posts come from posts list, filtered by likedIds
+    final byId = {for (final p in appState.postsController.posts) p.id: p};
+    // Saved keeps bookmark order (newest first); upvoted keeps feed order.
+    final saved = [
+      for (final id in appState.bookmarks.savedIds)
+        if (byId[id] != null) byId[id]!,
+    ];
+    final upvoted = appState.votes.upvotedIds.toSet();
     final liked = appState.postsController.posts
-        .where((p) => appState.likes.likedIds.contains(p.id))
+        .where((p) => upvoted.contains(p.id))
         .toList();
 
     return ListView(
@@ -370,12 +377,23 @@ class _ProfileTabState extends State<ProfileTab> {
         ),
 
         const SizedBox(height: 20),
-        Text('❤️ Liked Posts (${liked.length})',
+        Text('🔖 Saved (${saved.length})',
+            style: const TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        if (saved.isEmpty)
+          Text('Tap the bookmark on any post to save it for later.',
+              style: TextStyle(fontSize: 13, color: AppColors.slate400))
+        else
+          ...saved.map((p) => PostListTile(post: p)),
+
+        const SizedBox(height: 24),
+        Text('⬆️ Upvoted (${liked.length})',
             style: const TextStyle(
                 fontSize: 15, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         if (liked.isEmpty)
-          Text('No liked posts yet.',
+          Text('No upvoted posts yet.',
               style: TextStyle(fontSize: 13, color: AppColors.slate400))
         else
           ...liked.map((p) => PostListTile(post: p)),

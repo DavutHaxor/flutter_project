@@ -23,15 +23,6 @@ class _FakePostRepository implements PostRepository {
   Future<List<Post>> fetchPostsByAuthor(String authorId) async => [];
 
   @override
-  Future<Set<String>> fetchLikedPostIds(String userId) async => {};
-
-  @override
-  Future<void> like(String userId, String postId) async {}
-
-  @override
-  Future<void> unlike(String userId, String postId) async {}
-
-  @override
   Future<void> createPost({
     required String title,
     required String body,

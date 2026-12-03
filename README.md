@@ -4,7 +4,9 @@ A small Flutter tech-blog reader/editor app, organized into feature modules
 (see **Project structure** below).
 
 ## Features
-- News feed of posts as image cards, with likes
+- News feed of posts as image cards, with Reddit-style up/down votes
+- Save (bookmark) posts; Profile lists Saved and Upvoted posts
+- Comments with emoji reactions (👍 ❤️ 😂 😮 😢 🔥)
 - Categories tab with per-category filtering
 - Auth (Supabase) + profile; writers/admins can create & delete posts
 - Light/dark theme: **System / Light / Dark**, remembered across restarts
@@ -58,6 +60,9 @@ Conventions:
 - **Presentation** holds pages/widgets; it reads/writes through `appState.<controller>`.
 
 ## Setup
+Database: run every file in `supabase/migrations/` (oldest first) in the
+Supabase SQL editor.
+
 Supabase URL/key are injected at build time (never committed). Copy
 `env/supabase.example.json` to `env/supabase.json` (git-ignored) and fill it in.
 

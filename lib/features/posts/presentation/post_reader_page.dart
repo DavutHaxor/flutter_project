@@ -9,8 +9,10 @@ import '../../categories/models/category.dart';
 import '../../comments/presentation/comment_composer.dart';
 import '../../comments/presentation/comments_section.dart';
 import '../../comments/state/comments_controller.dart';
+import '../../comments/state/reactions_controller.dart';
 import '../models/post.dart';
 import 'author_profile_page.dart';
+import 'widgets/post_actions.dart';
 import 'widgets/markdown_content.dart';
 import 'write_post_page.dart';
 
@@ -31,15 +33,19 @@ class _PostReaderPageState extends State<PostReaderPage> {
   final Listenable _deps = Listenable.merge([
     appState.auth,
     appState.postsController,
-    appState.likes,
   ]);
 
   late final CommentsController _comments;
+  late final ReactionsController _reactions;
+  String? _reactionsUserId;
 
   @override
   void initState() {
     super.initState();
     _comments = CommentsController(postId: widget.post.id)..load();
+    _reactionsUserId = appState.auth.user?.id;
+    _reactions = ReactionsController(postId: widget.post.id)
+      ..load(_reactionsUserId);
     _deps.addListener(_refresh);
   }
 
@@ -52,11 +58,20 @@ class _PostReaderPageState extends State<PostReaderPage> {
   @override
   void dispose() {
     _comments.dispose();
+    _reactions.dispose();
     _deps.removeListener(_refresh);
     super.dispose();
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() {
+    // Re-mark "my" reactions after signing in or out on another tab.
+    final userId = appState.auth.user?.id;
+    if (userId != _reactionsUserId) {
+      _reactionsUserId = userId;
+      _reactions.load(userId);
+    }
+    setState(() {});
+  }
 
   bool get _isOwner =>
       appState.auth.user?.id != null && appState.auth.user!.id == _post.authorId;
@@ -97,7 +112,6 @@ class _PostReaderPageState extends State<PostReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final liked = appState.likes.likedIds.contains(_post.id);
     final cat = categories.firstWhere(
       (c) => c.id == _post.category,
       orElse: () => const Category('web', 'General', '📰'),
@@ -242,23 +256,9 @@ class _PostReaderPageState extends State<PostReaderPage> {
                             ),
                           ),
                           const Spacer(),
-                          IconButton(
-                            icon: Icon(
-                              Icons.favorite,
-                              color: liked ? Colors.red : AppColors.slate400,
-                            ),
-                            onPressed: () async {
-                              if (!appState.auth.isLoggedIn) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Sign in to like posts'),
-                                  ),
-                                );
-                                return;
-                              }
-                              await appState.likes.toggle(_post.id);
-                            },
-                          ),
+                          VoteControl(_post.id),
+                          const SizedBox(width: 6),
+                          SaveButton(_post.id, size: 22),
                         ],
                       ),
                       const Divider(height: 32),
@@ -267,7 +267,11 @@ class _PostReaderPageState extends State<PostReaderPage> {
                       const SizedBox(height: 28),
                       const Divider(height: 1),
                       const SizedBox(height: 20),
-                      CommentsSection(post: _post, controller: _comments),
+                      CommentsSection(
+                        post: _post,
+                        controller: _comments,
+                        reactions: _reactions,
+                      ),
                     ],
                   ),
                 ),

@@ -211,7 +211,18 @@ TABLE: posts
   author_name  text            default 'Anonymous'
   created_at   timestamptz     sort key (feed is ordered desc)
 
-TABLE: likes
+TABLE: post_votes   (supabase/migrations/20261203_votes_bookmarks_reactions.sql)
+  user_id uuid, post_id uuid, value smallint (-1|1), PK(user_id, post_id)
+  VIEW post_scores(post_id, score) = sum(value). Replaces likes in the app.
+
+TABLE: bookmarks    (same migration; RLS: owner-only)
+  user_id uuid, post_id uuid, created_at, PK(user_id, post_id)
+
+TABLE: comment_reactions  (same migration)
+  user_id, comment_id, post_id, emoji (👍 ❤️ 😂 😮 😢 🔥),
+  PK(user_id, comment_id, emoji)
+
+TABLE: likes  (LEGACY - no longer used by the app; copied to post_votes)
   user_id      uuid            FK -> auth.users.id
   post_id      uuid            FK -> posts.id
   (composite PK / unique on (user_id, post_id) assumed)

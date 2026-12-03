@@ -5,11 +5,11 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/image_cache.dart';
 import '../../../../core/widgets/author_chip.dart';
-import '../../../../state/app_state.dart';
 import '../../../categories/models/category.dart';
 import '../../models/post.dart';
 import '../author_profile_page.dart';
 import '../post_reader_page.dart';
+import 'post_actions.dart';
 
 String _imageFor(Post p) =>
     p.imageUrl ?? 'https://picsum.photos/seed/${p.id}/1200/900';
@@ -56,50 +56,6 @@ class CategoryTag extends StatelessWidget {
           letterSpacing: 0.8,
           fontWeight: FontWeight.w800,
           color: onImage ? Colors.white : c,
-        ),
-      ),
-    );
-  }
-}
-
-class _LikeButton extends StatelessWidget {
-  final Post post;
-  final bool onImage;
-  const _LikeButton(this.post, {this.onImage = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: appState.likes,
-      builder: (context, _) => _build(context),
-    );
-  }
-
-  Widget _build(BuildContext context) {
-    final liked = appState.likes.likedIds.contains(post.id);
-    return GestureDetector(
-      onTap: () async {
-        if (!appState.auth.isLoggedIn) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sign in to like posts')),
-          );
-          return;
-        }
-        await appState.likes.toggle(post.id);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: onImage
-              ? Colors.white.withValues(alpha: 0.9)
-              : (liked ? const Color(0x1FFF4D6D) : AppColors.slate100),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          size: 18,
-          color: liked ? const Color(0xFFFF4D6D) : const Color(0xFF16151A),
         ),
       ),
     );
@@ -170,7 +126,9 @@ class PostCard extends StatelessWidget {
                   children: [
                     CategoryTag(post.category, onImage: true),
                     const Spacer(),
-                    _LikeButton(post, onImage: true),
+                    VoteControl(post.id, onImage: true),
+                    const SizedBox(width: 8),
+                    SaveButton(post.id, onImage: true),
                   ],
                 ),
               ),
@@ -285,21 +243,28 @@ class PostListTile extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        Text(
-                          '${post.authorName} · '
-                          '${DateFormat('MMM d').format(post.createdAt)} · '
-                          '$minutes min',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 11.5, color: AppColors.slate400),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${post.authorName} · '
+                                '${DateFormat('MMM d').format(post.createdAt)} · '
+                                '$minutes min',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11.5, color: AppColors.slate400),
+                              ),
+                            ),
+                            SaveButton(post.id, size: 17),
+                          ],
                         ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                _LikeButton(post),
+                VoteControl(post.id, vertical: true),
               ],
             ),
           ),
