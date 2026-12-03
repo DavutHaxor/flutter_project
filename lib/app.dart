@@ -70,6 +70,9 @@ class _TechBlogAppState extends State<TechBlogApp>
           home: SplashGate(
             // Read once: a change in Profile applies on the next launch.
             style: appState.theme.splashStyle,
+            // Leave as soon as the first feed load is done.
+            readySignal: appState.postsController,
+            isReady: () => !appState.postsController.loading,
             child: const RootShell(),
           ),
         );

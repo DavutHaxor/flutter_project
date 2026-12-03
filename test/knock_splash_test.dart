@@ -104,4 +104,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(KnockSplash), findsNothing);
   });
+
+  testWidgets('gate leaves early once the app is ready', (tester) async {
+    final ready = ValueNotifier(false);
+    await tester.pumpWidget(_app(SplashGate(
+      readySignal: ready,
+      isReady: () => ready.value,
+      child: const Text('feed'),
+    )));
+    await tester.pump(const Duration(milliseconds: 300));
+    ready.value = true; // ready before the minimum: still showing
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(KnockSplash), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 400)); // past 0.9 s
+    await tester.pumpAndSettle();
+    expect(find.byType(KnockSplash), findsNothing);
+  });
+
+  testWidgets('gate waits for a slow app, up to the animation end',
+      (tester) async {
+    await tester.pumpWidget(_app(SplashGate(
+      readySignal: ValueNotifier(false),
+      isReady: () => false,
+      child: const Text('feed'),
+    )));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(KnockSplash), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2800));
+    await tester.pumpAndSettle();
+    expect(find.byType(KnockSplash), findsNothing);
+  });
 }
