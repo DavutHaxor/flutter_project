@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../state/app_state.dart';
 import '../auth/presentation/profile_tab.dart';
-import '../categories/presentation/categories_tab.dart';
+import '../follows/presentation/following_tab.dart';
 import '../posts/presentation/news_tab.dart';
 
 // ============================================================
@@ -20,68 +19,57 @@ class _RootShellState extends State<RootShell> {
 
   final _pages = const [
     NewsTab(),
-    CategoriesTab(),
+    FollowingTab(),
     ProfileTab(),
   ];
 
   @override
-  void initState() {
-    super.initState();
-    appState.addListener(_refresh);
-  }
-
-  @override
-  void dispose() {
-    appState.removeListener(_refresh);
-    super.dispose();
-  }
-
-  void _refresh() => setState(() {});
-
-  @override
   Widget build(BuildContext context) {
     return PopScope(
-      // System back: leave an open category first, then a non-News tab,
-      // only closing the app from the News tab with nothing open.
-      canPop: _index == 0 && appState.selectedCategory == null,
+      // System back: go to Home first, close the app only from Home.
+      canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (appState.selectedCategory != null) {
-          appState.selectCategory(null);
-        } else if (_index != 0) {
-          setState(() => _index = 0);
-        }
+        if (_index != 0) setState(() => _index = 0);
       },
       child: Scaffold(
         body: IndexedStack(index: _index, children: _pages),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface.withValues(alpha: 0.95),
-            border: Border(top: BorderSide(color: AppColors.slate200)),
-          ),
-          child: SafeArea(
-            top: false,
+        extendBody: true,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: AppColors.slate200),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
             child: NavigationBar(
-              height: 64,
+              height: 66,
               selectedIndex: _index,
-              onDestinationSelected: (i) {
-                appState.selectCategory(null);
-                setState(() => _index = i);
-              },
+              onDestinationSelected: (i) => setState(() => _index = i),
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.article_outlined),
-                  selectedIcon: Icon(Icons.article),
-                  label: 'News',
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view),
-                  label: 'Categories',
+                  icon: Icon(Icons.subscriptions_outlined),
+                  selectedIcon: Icon(Icons.subscriptions_rounded),
+                  label: 'Following',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
                   label: 'Profile',
                 ),
               ],

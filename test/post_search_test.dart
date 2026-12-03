@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:TechBlog/features/posts/domain/post_search.dart';
-import 'package:TechBlog/features/posts/models/favorite_author.dart';
-import 'package:TechBlog/features/posts/models/post.dart';
+import 'package:techblog/features/posts/domain/post_search.dart';
+import 'package:techblog/features/posts/models/favorite_author.dart';
+import 'package:techblog/features/posts/models/post.dart';
 
 Post _post({
   required String id,

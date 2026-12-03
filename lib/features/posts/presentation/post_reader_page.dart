@@ -5,12 +5,15 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/image_cache.dart';
 import '../../../state/app_state.dart';
+import '../../follows/presentation/follow_button.dart';
 import '../../categories/models/category.dart';
 import '../../comments/presentation/comment_composer.dart';
 import '../../comments/presentation/comments_section.dart';
 import '../../comments/state/comments_controller.dart';
+import '../../comments/state/reactions_controller.dart';
 import '../models/post.dart';
 import 'author_profile_page.dart';
+import 'widgets/post_actions.dart';
 import 'widgets/markdown_content.dart';
 import 'write_post_page.dart';
 
@@ -26,17 +29,29 @@ class PostReaderPage extends StatefulWidget {
 }
 
 class _PostReaderPageState extends State<PostReaderPage> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.auth,
+    appState.postsController,
+  ]);
+
   late final CommentsController _comments;
+  late final ReactionsController _reactions;
+  String? _reactionsUserId;
 
   @override
   void initState() {
     super.initState();
     _comments = CommentsController(postId: widget.post.id)..load();
-    appState.addListener(_refresh);
+    _reactionsUserId = appState.auth.user?.id;
+    _reactions = ReactionsController(postId: widget.post.id)
+      ..load(_reactionsUserId);
+    _deps.addListener(_refresh);
   }
 
   /// Resolve the live post so edits are reflected here immediately.
-  Post get _post => appState.posts.firstWhere(
+  Post get _post => appState.postsController.posts.firstWhere(
     (p) => p.id == widget.post.id,
     orElse: () => widget.post,
   );
@@ -44,17 +59,27 @@ class _PostReaderPageState extends State<PostReaderPage> {
   @override
   void dispose() {
     _comments.dispose();
-    appState.removeListener(_refresh);
+    _reactions.dispose();
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() {
+    // Re-mark "my" reactions after signing in or out on another tab.
+    final userId = appState.auth.user?.id;
+    if (userId != _reactionsUserId) {
+      _reactionsUserId = userId;
+      _reactions.load(userId);
+    }
+    setState(() {});
+  }
 
   bool get _isOwner =>
-      appState.user?.id != null && appState.user!.id == _post.authorId;
+      appState.auth.user?.id != null &&
+      appState.auth.user!.id == _post.authorId;
 
   /// Authors manage their own posts; admins can manage any post.
-  bool get _canManage => _isOwner || appState.isAdmin;
+  bool get _canManage => _isOwner || appState.auth.isAdmin;
 
   Future<void> _delete() async {
     final confirm = await showDialog<bool>(
@@ -89,7 +114,6 @@ class _PostReaderPageState extends State<PostReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final liked = appState.likedIds.contains(_post.id);
     final cat = categories.firstWhere(
       (c) => c.id == _post.category,
       orElse: () => const Category('web', 'General', '📰'),
@@ -177,80 +201,80 @@ class _PostReaderPageState extends State<PostReaderPage> {
                       // author row
                       Row(
                         children: [
-                          GestureDetector(
-                            onTap: _post.authorId == null
-                                ? null
-                                : () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => AuthorProfilePage(
-                                        authorId: _post.authorId!,
-                                        authorName: _post.authorName,
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: _post.authorId == null
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => AuthorProfilePage(
+                                          authorId: _post.authorId!,
+                                          authorName: _post.authorName,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.indigo,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    _post.authorName.isNotEmpty
-                                        ? _post.authorName[0].toUpperCase()
-                                        : '?',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    alignment: Alignment.center,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.indigo,
+                                      shape: BoxShape.circle,
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _post.authorName,
+                                    child: Text(
+                                      _post.authorName.isNotEmpty
+                                          ? _post.authorName[0].toUpperCase()
+                                          : '?',
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 14,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
                                       ),
                                     ),
-                                    Text(
-                                      DateFormat('MMM d, y')
-                                          .format(_post.createdAt),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.slate400,
-                                      ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Flexible(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          _post.authorName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        Text(
+                                          DateFormat('MMM d, y')
+                                              .format(_post.createdAt),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.slate400,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                ],
+                              ),
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          FollowButton(
+                            authorId: _post.authorId,
+                            authorName: _post.authorName,
+                            compact: true,
                           ),
                           const Spacer(),
-                          IconButton(
-                            icon: Icon(
-                              Icons.favorite,
-                              color: liked ? Colors.red : AppColors.slate400,
-                            ),
-                            onPressed: () async {
-                              if (!appState.isLoggedIn) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Sign in to like posts'),
-                                  ),
-                                );
-                                return;
-                              }
-                              await appState.toggleLike(_post.id);
-                            },
-                          ),
+                          VoteControl(_post.id),
+                          const SizedBox(width: 6),
+                          SaveButton(_post.id, size: 22),
                         ],
                       ),
                       const Divider(height: 32),
@@ -259,7 +283,11 @@ class _PostReaderPageState extends State<PostReaderPage> {
                       const SizedBox(height: 28),
                       const Divider(height: 1),
                       const SizedBox(height: 20),
-                      CommentsSection(post: _post, controller: _comments),
+                      CommentsSection(
+                        post: _post,
+                        controller: _comments,
+                        reactions: _reactions,
+                      ),
                     ],
                   ),
                 ),

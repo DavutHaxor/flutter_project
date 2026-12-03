@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:TechBlog/features/comments/data/comment_repository.dart';
-import 'package:TechBlog/features/comments/models/comment.dart';
-import 'package:TechBlog/features/comments/state/comments_controller.dart';
+import 'package:techblog/features/comments/data/comment_repository.dart';
+import 'package:techblog/features/comments/models/comment.dart';
+import 'package:techblog/features/comments/state/comments_controller.dart';
 
 class _FakeCommentRepository implements CommentRepository {
   _FakeCommentRepository([List<Comment>? initial]) : comments = [...?initial];

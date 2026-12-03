@@ -42,14 +42,14 @@ class _CommentComposerState extends State<CommentComposer> {
     final body = _text.text.trim();
     if (body.isEmpty) return;
 
-    final user = appState.user;
+    final user = appState.auth.user;
     if (user == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Sign in to comment.')));
       return;
     }
 
-    final username = appState.username?.trim();
+    final username = appState.auth.username?.trim();
     try {
       await widget.controller.add(
         body: body,
@@ -70,7 +70,7 @@ class _CommentComposerState extends State<CommentComposer> {
 
   @override
   Widget build(BuildContext context) {
-    if (!appState.isLoggedIn) return _signedOut();
+    if (!appState.auth.isLoggedIn) return _signedOut();
 
     return AnimatedBuilder(
       animation: widget.controller,

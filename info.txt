@@ -1,9 +1,9 @@
 ========================================================================
 TechBlog - Architecture & Database Notes
 ========================================================================
-Last updated: 2026-10-15
+Last updated: 2026-12-03
 Refactor branch: refactor/modular-structure (commit 03b6946)
-Package name: TechBlog   (lint suggests lower_case, e.g. techblog)
+Package name: techblog
 
 This document describes how the app is organized into modules, the rules
 each layer follows, and the (code-inferred) Supabase schema.
@@ -211,7 +211,18 @@ TABLE: posts
   author_name  text            default 'Anonymous'
   created_at   timestamptz     sort key (feed is ordered desc)
 
-TABLE: likes
+TABLE: post_votes   (supabase/migrations/20261203_votes_bookmarks_reactions.sql)
+  user_id uuid, post_id uuid, value smallint (-1|1), PK(user_id, post_id)
+  VIEW post_scores(post_id, score) = sum(value). Replaces likes in the app.
+
+TABLE: bookmarks    (same migration; RLS: owner-only)
+  user_id uuid, post_id uuid, created_at, PK(user_id, post_id)
+
+TABLE: comment_reactions  (same migration)
+  user_id, comment_id, post_id, emoji (👍 ❤️ 😂 😮 😢 🔥),
+  PK(user_id, comment_id, emoji)
+
+TABLE: likes  (LEGACY - no longer used by the app; copied to post_votes)
   user_id      uuid            FK -> auth.users.id
   post_id      uuid            FK -> posts.id
   (composite PK / unique on (user_id, post_id) assumed)
@@ -262,18 +273,23 @@ Suggested queries to confirm the above (run in Supabase SQL editor):
 ------------------------------------------------------------------------
 9. NEXT STEPS / POSSIBLE IMPROVEMENTS
 ------------------------------------------------------------------------
-  - Split AppState into focused notifiers: AuthController,
-    PostsController, LikesController, ThemeController (+ a NavigationState
-    for selectedCategory / bottom-nav index).
+  - [DONE 2026-12-03] AppState split into AuthController, PostsController,
+    LikesController, FavoritesController, ThemeController, CategorySelection.
+    AppState is now a composition root (no forwarding API). Screens listen
+    only to the controllers they render via Listenable.merge([...]); the
+    like button listens to appState.likes alone. A theme change marks the
+    whole element tree dirty once from TechBlogApp, because colors come
+    from the static AppColors palette and const widgets would otherwise
+    keep stale colors.
   - Introduce DI (provider / riverpod / get_it) instead of the globals
     `appState` and `supabase`.
   - Adopt go_router for typed, declarative navigation instead of
     Navigator.push(MaterialPageRoute(...)).
   - Add a domain layer (features/<f>/domain/) with use-cases if business
     logic outgrows the repositories.
-  - Rename the pubspec package "TechBlog" -> "techblog" to clear the
-    package_names lint (updates all imports).
+  - [DONE 2026-12-03] Package renamed "TechBlog" -> "techblog".
   - Add repository/widget tests + golden tests; add CI (analyze + test).
-  - Source the Supabase URL/key from build-time env (--dart-define)
-    instead of committing them as constants.
+  - [DONE 2026-12-03] Supabase URL/key come from
+    --dart-define-from-file=env/supabase.json (git-ignored).
+  - [DONE 2026-12-03] Project is now a git repository.
 ========================================================================

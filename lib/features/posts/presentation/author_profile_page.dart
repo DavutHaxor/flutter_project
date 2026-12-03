@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../state/app_state.dart';
+import '../../follows/presentation/follow_button.dart';
 import '../data/post_repository.dart';
 import '../models/post.dart';
 import 'widgets/post_card.dart';
@@ -23,6 +24,13 @@ class AuthorProfilePage extends StatefulWidget {
 }
 
 class _AuthorProfilePageState extends State<AuthorProfilePage> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.auth,
+    appState.follows,
+  ]);
+
   final _posts = const PostRepository();
   List<Post> _authorPosts = [];
   bool _loading = true;
@@ -30,13 +38,13 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   @override
   void initState() {
     super.initState();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
     _load();
   }
 
   @override
   void dispose() {
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
@@ -50,23 +58,8 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _toggleFavorite() async {
-    if (!appState.isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to favourite authors')),
-      );
-      return;
-    }
-    await appState.toggleFavoriteAuthor(
-      authorId: widget.authorId,
-      authorName: widget.authorName,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isFavorite = appState.isFavoriteAuthor(widget.authorId);
-    final isSelf = appState.user?.id == widget.authorId;
 
     return Scaffold(
       backgroundColor: AppColors.slate50,
@@ -139,27 +132,10 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           ],
                         ),
                       ),
-                      if (!isSelf)
-                        Material(
-                          color: isFavorite
-                              ? Colors.red.withValues(alpha: 0.08)
-                              : AppColors.slate100,
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            tooltip: isFavorite
-                                ? 'Remove from favourite authors'
-                                : 'Add to favourite authors',
-                            onPressed: _toggleFavorite,
-                            icon: Icon(
-                              isFavorite
-                                  ? Icons.favorite
-                                  : Icons.favorite_border,
-                              color: isFavorite
-                                  ? Colors.red
-                                  : AppColors.slate600,
-                            ),
-                          ),
-                        ),
+                      FollowButton(
+                        authorId: widget.authorId,
+                        authorName: widget.authorName,
+                      ),
                     ],
                   ),
                 ),
@@ -177,7 +153,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                     ),
                   )
                 else
-                  ..._authorPosts.map((p) => PostCard(post: p)),
+                  ..._authorPosts.map((p) => PostListTile(post: p)),
               ],
             ),
     );

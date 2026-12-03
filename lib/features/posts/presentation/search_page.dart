@@ -23,22 +23,28 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
+  /// Only the state this screen renders. (Theme changes rebuild the whole
+  /// tree from TechBlogApp, so the theme is not listed here.)
+  final Listenable _deps = Listenable.merge([
+    appState.postsController,
+  ]);
+
   final _controller = TextEditingController();
   String _query = '';
 
   @override
   void initState() {
     super.initState();
-    appState.addListener(_refresh);
+    _deps.addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (appState.posts.isEmpty) appState.loadPosts();
+      if (appState.postsController.posts.isEmpty) appState.postsController.load();
     });
   }
 
   @override
   void dispose() {
     _controller.dispose();
-    appState.removeListener(_refresh);
+    _deps.removeListener(_refresh);
     super.dispose();
   }
 
@@ -52,7 +58,7 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final hasQuery = _query.trim().isNotEmpty;
-    final results = hasQuery ? searchPosts(appState.posts, _query) : <Post>[];
+    final results = hasQuery ? searchPosts(appState.postsController.posts, _query) : <Post>[];
 
     return Scaffold(
       backgroundColor: AppColors.slate50,
@@ -85,7 +91,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _body({required bool hasQuery, required List<Post> results}) {
-    if (appState.loading && appState.posts.isEmpty) {
+    if (appState.postsController.loading && appState.postsController.posts.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -144,7 +150,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
           );
         }
-        return PostCard(post: results[i - 1]);
+        return PostListTile(post: results[i - 1]);
       },
     );
   }

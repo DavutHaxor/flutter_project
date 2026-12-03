@@ -2,9 +2,9 @@
 // so it can be exercised in isolation with a fake.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:TechBlog/features/posts/data/post_repository.dart';
-import 'package:TechBlog/features/posts/models/post.dart';
-import 'package:TechBlog/state/app_state.dart';
+import 'package:techblog/features/posts/data/post_repository.dart';
+import 'package:techblog/features/posts/models/post.dart';
+import 'package:techblog/state/app_state.dart';
 
 class _FakePostRepository implements PostRepository {
   @override
@@ -21,15 +21,6 @@ class _FakePostRepository implements PostRepository {
 
   @override
   Future<List<Post>> fetchPostsByAuthor(String authorId) async => [];
-
-  @override
-  Future<Set<String>> fetchLikedPostIds(String userId) async => {};
-
-  @override
-  Future<void> like(String userId, String postId) async {}
-
-  @override
-  Future<void> unlike(String userId, String postId) async {}
 
   @override
   Future<void> createPost({
@@ -55,12 +46,12 @@ class _FakePostRepository implements PostRepository {
 }
 
 void main() {
-  test('AppState.loadPosts uses the injected repository', () async {
+  test('AppState wires the injected repository into its controllers', () async {
     final state = AppState(postRepository: _FakePostRepository());
 
-    await state.loadPosts();
+    await state.postsController.load();
 
-    expect(state.loading, isFalse);
-    expect(state.posts.single.title, 'Hello world');
+    expect(state.postsController.loading, isFalse);
+    expect(state.postsController.posts.single.title, 'Hello world');
   });
 }
