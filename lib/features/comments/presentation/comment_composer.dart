@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../state/app_state.dart';
+import '../models/comment.dart';
 import '../state/comments_controller.dart';
 
 // ============================================================
@@ -20,6 +21,8 @@ class CommentComposer extends StatefulWidget {
 
 class _CommentComposerState extends State<CommentComposer> {
   final _text = TextEditingController();
+  final _focus = FocusNode();
+  Comment? _lastTarget;
 
   bool get _canSend => _text.text.trim().isNotEmpty;
 
@@ -27,12 +30,24 @@ class _CommentComposerState extends State<CommentComposer> {
   void initState() {
     super.initState();
     _text.addListener(_onTextChanged);
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  /// Tapping "Reply" focuses the field so the keyboard opens.
+  void _onControllerChanged() {
+    final target = widget.controller.replyingTo;
+    if (target != null && !identical(target, _lastTarget)) {
+      _focus.requestFocus();
+    }
+    _lastTarget = target;
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _text.removeListener(_onTextChanged);
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -76,6 +91,7 @@ class _CommentComposerState extends State<CommentComposer> {
       animation: widget.controller,
       builder: (context, _) {
         final sending = widget.controller.sending;
+        final target = widget.controller.replyingTo;
 
         return SafeArea(
           top: false,
@@ -85,77 +101,122 @@ class _CommentComposerState extends State<CommentComposer> {
               color: AppColors.surface,
               border: Border(top: BorderSide(color: AppColors.slate200)),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 5000,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.newline,
-                    decoration: InputDecoration(
-                      hintText: 'Add a comment...',
-                      counterText: '',
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.slate50,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: BorderSide(color: AppColors.slate200),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: BorderSide(color: AppColors.slate200),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: const BorderSide(color: AppColors.indigo),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: FilledButton(
-                    onPressed: sending || !_canSend ? null : _send,
-                    style: FilledButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      backgroundColor: AppColors.indigo,
-                      disabledBackgroundColor: sending
-                          ? AppColors.indigo
-                          : AppColors.slate200,
-                      shape: const CircleBorder(),
-                    ),
-                    child: sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Icon(
-                            Icons.send,
-                            size: 19,
-                            color: _canSend ? Colors.white : AppColors.slate400,
+                if (target != null) _replyBanner(target),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 5000,
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.newline,
+                        decoration: InputDecoration(
+                          hintText: target == null
+                              ? 'Add a comment...'
+                              : 'Reply to ${target.authorName}...',
+                          counterText: '',
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.slate50,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                  ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: BorderSide(color: AppColors.slate200),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: BorderSide(color: AppColors.slate200),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: const BorderSide(
+                              color: AppColors.indigo,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: FilledButton(
+                        onPressed: sending || !_canSend ? null : _send,
+                        style: FilledButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          backgroundColor: AppColors.indigo,
+                          disabledBackgroundColor: sending
+                              ? AppColors.indigo
+                              : AppColors.slate200,
+                          shape: const CircleBorder(),
+                        ),
+                        child: sending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Icon(
+                                Icons.send,
+                                size: 19,
+                                color: _canSend
+                                    ? Colors.white
+                                    : AppColors.slate400,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _replyBanner(Comment target) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, bottom: 6),
+      child: Row(
+        children: [
+          Icon(Icons.reply_rounded, size: 16, color: AppColors.indigo),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Replying to ${target.authorName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.slate600,
+              ),
+            ),
+          ),
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: widget.controller.cancelReply,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(Icons.close, size: 16, color: AppColors.slate400),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

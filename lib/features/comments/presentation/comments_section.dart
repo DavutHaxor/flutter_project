@@ -44,7 +44,15 @@ class CommentsSection extends StatelessWidget {
             else if (controller.comments.isEmpty)
               _empty()
             else
-              ...controller.comments.map((comment) => _tile(context, comment)),
+              for (final comment in controller.topLevel) ...[
+                _tile(context, comment),
+                // Replies, indented under their comment.
+                for (final reply in controller.repliesOf(comment.id))
+                  Padding(
+                    padding: const EdgeInsets.only(left: 44),
+                    child: _tile(context, reply),
+                  ),
+              ],
           ],
         );
       },
@@ -136,6 +144,7 @@ class CommentsSection extends StatelessWidget {
 
   Widget _tile(BuildContext context, Comment comment) {
     final canDelete = _canDelete(comment);
+    final small = comment.isReply;
     final name = comment.authorName.trim();
     final initial = name.isEmpty ? '?' : name[0].toUpperCase();
 
@@ -145,7 +154,7 @@ class CommentsSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
-            radius: 17,
+            radius: small ? 13 : 17,
             backgroundColor: AppColors.indigo.withValues(alpha: 0.12),
             child: Text(
               initial,
@@ -188,10 +197,33 @@ class CommentsSection extends StatelessWidget {
                     color: AppColors.slate900,
                   ),
                 ),
-                if (reactions != null) ...[
-                  const SizedBox(height: 8),
-                  ReactionBar(controller: reactions!, commentId: comment.id),
-                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    if (reactions != null)
+                      Flexible(
+                        child: ReactionBar(
+                          controller: reactions!,
+                          commentId: comment.id,
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: AppColors.slate600,
+                        textStyle: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onPressed: () => _reply(context, comment),
+                      icon: const Icon(Icons.reply_rounded, size: 16),
+                      label: const Text('Reply'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -208,6 +240,15 @@ class CommentsSection extends StatelessWidget {
     );
   }
 
+  void _reply(BuildContext context, Comment comment) {
+    if (!appState.auth.isLoggedIn) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Sign in to reply.')));
+      return;
+    }
+    controller.startReply(comment);
+  }
+
   /// Comment author, post author, or admin — matches the RLS delete policy.
   bool _canDelete(Comment comment) {
     final userId = appState.auth.user?.id;
@@ -222,7 +263,11 @@ class CommentsSection extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete comment?'),
-        content: const Text('This cannot be undone.'),
+        content: Text(
+          controller.repliesOf(comment.id).isEmpty
+              ? 'This cannot be undone.'
+              : 'Its replies will be deleted too. This cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),

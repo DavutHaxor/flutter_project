@@ -25,6 +25,7 @@ class _FakeCommentRepository implements CommentRepository {
     required String authorId,
     required String authorName,
     required String body,
+    String? parentId,
   }) async {
     if (failCreate) throw Exception('create failed');
     final comment = Comment(
@@ -34,6 +35,7 @@ class _FakeCommentRepository implements CommentRepository {
       authorName: authorName,
       body: body,
       createdAt: DateTime(2026, 1, 1),
+      parentId: parentId,
     );
     comments.add(comment);
     return comment;
@@ -52,7 +54,9 @@ Comment _comment({
   String authorId = 'u1',
   String authorName = 'Ada',
   String body = 'Hello',
+  String? parentId,
 }) => Comment(
+  parentId: parentId,
   id: id,
   postId: postId,
   authorId: authorId,
@@ -158,5 +162,65 @@ void main() {
     expect(comment.authorName, 'Ada');
     expect(comment.body, 'Hello');
     expect(comment.createdAt, DateTime.utc(2026, 1, 1, 10, 30));
+  });
+
+  group('Comment replies', () {
+    test('replies attach to the top-level comment and are grouped', () async {
+      final repository = _FakeCommentRepository([_comment(id: 'c1')]);
+      final controller = CommentsController(
+        postId: 'p1',
+        repository: repository,
+      );
+      await controller.load();
+
+      controller.startReply(controller.comments.single);
+      await controller.add(body: 'Reply', authorId: 'u2', authorName: 'Bo');
+      expect(controller.replyingTo, isNull);
+      final reply = controller.comments.last;
+      expect(reply.parentId, 'c1');
+
+      // Replying to a reply stays in the same thread.
+      controller.startReply(reply);
+      await controller.add(body: 'Again', authorId: 'u1', authorName: 'Ada');
+      expect(controller.comments.last.parentId, 'c1');
+
+      expect(controller.topLevel.map((c) => c.id), ['c1']);
+      expect(controller.repliesOf('c1'), hasLength(2));
+    });
+
+    test('deleting a comment drops its replies and the reply target', () async {
+      final repository = _FakeCommentRepository([
+        _comment(id: 'c1'),
+        _comment(id: 'r1', parentId: 'c1'),
+        _comment(id: 'c2'),
+      ]);
+      final controller = CommentsController(
+        postId: 'p1',
+        repository: repository,
+      );
+      await controller.load();
+      controller.startReply(controller.comments[1]);
+
+      await controller.delete('c1');
+      expect(controller.comments.map((c) => c.id), ['c2']);
+      expect(controller.replyingTo, isNull);
+    });
+
+    test('a failed reply keeps the reply target', () async {
+      final repository = _FakeCommentRepository([_comment(id: 'c1')])
+        ..failCreate = true;
+      final controller = CommentsController(
+        postId: 'p1',
+        repository: repository,
+      );
+      await controller.load();
+      controller.startReply(controller.comments.single);
+
+      await expectLater(
+        controller.add(body: 'x', authorId: 'u1', authorName: 'Ada'),
+        throwsException,
+      );
+      expect(controller.replyingTo?.id, 'c1');
+    });
   });
 }

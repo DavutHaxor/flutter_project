@@ -249,7 +249,7 @@ class PostListTile extends StatelessWidget {
                               child: Text(
                                 '${post.authorName} · '
                                 '${DateFormat('MMM d').format(post.createdAt)} · '
-                                '$minutes min',
+                                '$minutes min read',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

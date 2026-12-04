@@ -3,11 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../domain/video_blocks.dart';
+import 'youtube_card.dart';
 
 // ============================================================
 // 📝 MARKDOWN CONTENT
 // ============================================================
-/// Renders post body Markdown using the app's light/dark palette.
+/// Renders post body Markdown using the app's light/dark palette. A line
+/// holding only a YouTube link is shown as a video card.
 class MarkdownContent extends StatelessWidget {
   final String data;
   final bool selectable;
@@ -20,6 +23,25 @@ class MarkdownContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final blocks = splitVideoBlocks(data);
+    if (blocks.length == 1 && blocks.single is TextBlock) {
+      return _markdown(context, data);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, block) in blocks.indexed) ...[
+          if (i > 0) const SizedBox(height: 14),
+          switch (block) {
+            TextBlock(:final markdown) => _markdown(context, markdown),
+            VideoBlock(:final videoId) => YouTubeCard(videoId: videoId),
+          },
+        ],
+      ],
+    );
+  }
+
+  Widget _markdown(BuildContext context, String data) {
     final body = TextStyle(
       fontSize: 16,
       height: 1.65,
@@ -33,9 +55,8 @@ class MarkdownContent extends StatelessWidget {
       onTapLink: (text, href, title) {
         if (href == null || href.isEmpty) return;
         Clipboard.setData(ClipboardData(text: href));
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('Link copied: $href')),
-        );
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text('Link copied: $href')));
       },
       styleSheet: MarkdownStyleSheet(
         p: body,
@@ -83,12 +104,9 @@ class MarkdownContent extends StatelessWidget {
           fontStyle: FontStyle.italic,
           color: AppColors.slate600,
         ),
-        blockquotePadding:
-            const EdgeInsets.only(left: 12, top: 4, bottom: 4),
+        blockquotePadding: const EdgeInsets.only(left: 12, top: 4, bottom: 4),
         blockquoteDecoration: const BoxDecoration(
-          border: Border(
-            left: BorderSide(color: AppColors.indigo, width: 3),
-          ),
+          border: Border(left: BorderSide(color: AppColors.indigo, width: 3)),
         ),
         listBullet: body,
         listBulletPadding: const EdgeInsets.only(right: 6),

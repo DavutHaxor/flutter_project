@@ -59,15 +59,16 @@ class _WritePostPageState extends State<WritePostPage> {
 
   Future<void> _publish() async {
     if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Title and body required')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Title and body required')));
       return;
     }
     setState(() => _saving = true);
     try {
-      final imageUrl =
-          _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim();
+      final imageUrl = _imageUrl.text.trim().isEmpty
+          ? null
+          : _imageUrl.text.trim();
       if (_isEditing) {
         await appState.updatePost(
           widget.post!.id,
@@ -87,9 +88,8 @@ class _WritePostPageState extends State<WritePostPage> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -143,10 +143,11 @@ class _WritePostPageState extends State<WritePostPage> {
               'Code block',
               () => _apply(insertCodeBlock),
             ),
+            _formatButton(Icons.link, 'Link', () => _apply(insertLink)),
             _formatButton(
-              Icons.link,
-              'Link',
-              () => _apply(insertLink),
+              Icons.smart_display_outlined,
+              'YouTube video',
+              () => _apply(insertYouTube),
             ),
           ],
         ),
@@ -169,11 +170,7 @@ class _WritePostPageState extends State<WritePostPage> {
     );
   }
 
-  Widget _formatButton(
-    IconData icon,
-    String tooltip,
-    VoidCallback onPressed,
-  ) {
+  Widget _formatButton(IconData icon, String tooltip, VoidCallback onPressed) {
     return IconButton(
       tooltip: tooltip,
       iconSize: 19,
@@ -219,8 +216,10 @@ class _WritePostPageState extends State<WritePostPage> {
         backgroundColor: AppColors.surface,
         elevation: 0,
         foregroundColor: AppColors.slate900,
-        title: Text(_isEditing ? 'Edit Post' : 'New Post',
-            style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          _isEditing ? 'Edit Post' : 'New Post',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         actions: [
           IconButton(
             tooltip: _preview ? 'Edit' : 'Preview',
@@ -237,10 +236,13 @@ class _WritePostPageState extends State<WritePostPage> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(_isEditing ? 'Save' : 'Publish',
+                : Text(
+                    _isEditing ? 'Save' : 'Publish',
                     style: const TextStyle(
-                        color: AppColors.indigo,
-                        fontWeight: FontWeight.bold)),
+                      color: AppColors.indigo,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -249,10 +251,7 @@ class _WritePostPageState extends State<WritePostPage> {
         children: [
           TextField(
             controller: _title,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             decoration: const InputDecoration(
               hintText: 'Title',
               border: InputBorder.none,
@@ -302,10 +301,12 @@ class _WritePostPageState extends State<WritePostPage> {
               prefixIcon: Icon(Icons.category_outlined),
             ),
             items: categories
-                .map((c) => DropdownMenuItem(
-                      value: c.id,
-                      child: Text('${c.emoji}  ${c.name}'),
-                    ))
+                .map(
+                  (c) => DropdownMenuItem(
+                    value: c.id,
+                    child: Text('${c.emoji}  ${c.name}'),
+                  ),
+                )
                 .toList(),
             onChanged: (v) => setState(() => _category = v!),
           ),
