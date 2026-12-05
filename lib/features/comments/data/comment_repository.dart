@@ -24,6 +24,7 @@ class CommentRepository {
     required String authorId,
     required String authorName,
     required String body,
+    String? parentId,
   }) async {
     final data = await supabase
         .from('comments')
@@ -32,6 +33,7 @@ class CommentRepository {
           'author_id': authorId,
           'author_name': authorName,
           'body': body,
+          'parent_id': ?parentId,
         })
         .select()
         .single();

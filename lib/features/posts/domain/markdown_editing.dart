@@ -39,20 +39,12 @@ TextEditingValue toggleHeading(TextEditingValue value, int level) {
 
 /// Adds or removes a bullet list marker on the selected lines.
 TextEditingValue toggleBulletList(TextEditingValue value) {
-  return applyLinePrefix(
-    value,
-    '- ',
-    existingPrefix: RegExp(r'^[-*+]\s+'),
-  );
+  return applyLinePrefix(value, '- ', existingPrefix: RegExp(r'^[-*+]\s+'));
 }
 
 /// Adds or removes a blockquote marker on the selected lines.
 TextEditingValue toggleBlockquote(TextEditingValue value) {
-  return applyLinePrefix(
-    value,
-    '> ',
-    existingPrefix: RegExp(r'^>\s?'),
-  );
+  return applyLinePrefix(value, '> ', existingPrefix: RegExp(r'^>\s?'));
 }
 
 /// Adds or removes numbered list markers on the selected lines.
@@ -187,5 +179,27 @@ TextEditingValue _replaceBlock(
             extentOffset: start + replacement.length,
           )
         : TextSelection.collapsed(offset: start + replacement.length),
+  );
+}
+
+/// Inserts a YouTube link on its own line (shown as a video in the post)
+/// and selects the video-id placeholder.
+TextEditingValue insertYouTube(TextEditingValue value) {
+  final text = value.text;
+  final selection = value.selection;
+  final start = selection.isValid ? selection.start : text.length;
+  final end = selection.isValid ? selection.end : text.length;
+  const prefix = 'https://youtu.be/';
+  const placeholder = 'VIDEO_ID';
+  final before = start == 0 || text[start - 1] == '\n' ? '' : '\n';
+  final after = end < text.length && text[end] == '\n' ? '' : '\n';
+  final insert = '$before$prefix$placeholder$after';
+  final idStart = start + before.length + prefix.length;
+  return TextEditingValue(
+    text: text.replaceRange(start, end, insert),
+    selection: TextSelection(
+      baseOffset: idStart,
+      extentOffset: idStart + placeholder.length,
+    ),
   );
 }

@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/owl_mascot.dart';
 import '../../../state/app_state.dart';
+import '../../shell/nav_visibility.dart';
 import '../../categories/models/category.dart';
 import 'search_page.dart';
 import 'widgets/post_card.dart';
@@ -32,7 +33,9 @@ class _NewsTabState extends State<NewsTab> {
     super.initState();
     _deps.addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (appState.postsController.posts.isEmpty) appState.postsController.load();
+      if (appState.postsController.posts.isEmpty) {
+        appState.postsController.load();
+      }
       appState.auth.syncCurrentUser();
     });
   }
@@ -51,25 +54,39 @@ class _NewsTabState extends State<NewsTab> {
   Widget build(BuildContext context) {
     final posts = _filter == null
         ? appState.postsController.posts
-        : appState.postsController.posts.where((p) => p.category == _filter).toList();
+        : appState.postsController.posts
+              .where((p) => p.category == _filter)
+              .toList();
 
     return Scaffold(
       backgroundColor: AppColors.slate50,
-      appBar: techBlogTopBar(
-        onSearch: () => openPostSearch(context),
-      ),
+      appBar: techBlogTopBar(onSearch: () => openPostSearch(context)),
+      // Stays above the floating bottom bar; drops down when it hides.
       floatingActionButton: appState.auth.isWriter
-          ? FloatingActionButton.extended(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const WritePostPage()),
+          ? ValueListenableBuilder<bool>(
+              valueListenable: navBarVisible,
+              builder: (context, visible, fab) => AnimatedPadding(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.only(bottom: visible ? navBarOverlap : 0),
+                child: fab,
               ),
-              icon: const Icon(Icons.edit_rounded),
-              label: const Text('Write',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+              child: FloatingActionButton.extended(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const WritePostPage()),
+                ),
+                icon: const Icon(Icons.edit_rounded),
+                label: const Text(
+                  'Write',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
             )
           : null,
       body: appState.postsController.loading
-          ? const Center(child: OwlEmptyState('Byte is fetching the latest stories…'))
+          ? const Center(
+              child: OwlEmptyState('Byte is fetching the latest stories…'),
+            )
           : RefreshIndicator(
               onRefresh: appState.postsController.load,
               child: CustomScrollView(
@@ -80,28 +97,31 @@ class _NewsTabState extends State<NewsTab> {
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: const Center(
-                        child: OwlEmptyState('No stories here yet.\nByte is keeping watch! 🦉'),
+                        child: OwlEmptyState(
+                          'No stories here yet.\nByte is keeping watch! 🦉',
+                        ),
                       ),
                     )
                   else ...[
-                    const SliverToBoxAdapter(
-                        child: SectionHeader('Featured')),
+                    const SliverToBoxAdapter(child: SectionHeader('Featured')),
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       sliver: SliverToBoxAdapter(
-                          child: PostCard(post: posts.first)),
+                        child: PostCard(post: posts.first),
+                      ),
                     ),
                     if (posts.length > 1)
                       SliverToBoxAdapter(
-                        child: SectionHeader('Latest',
-                            trailing: '${posts.length - 1} stories'),
+                        child: SectionHeader(
+                          'Latest',
+                          trailing: '${posts.length - 1} stories',
+                        ),
                       ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                       sliver: SliverList.builder(
                         itemCount: posts.length - 1,
-                        itemBuilder: (_, i) =>
-                            PostListTile(post: posts[i + 1]),
+                        itemBuilder: (_, i) => PostListTile(post: posts[i + 1]),
                       ),
                     ),
                   ],
@@ -130,16 +150,18 @@ class _NewsTabState extends State<NewsTab> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(child: Text(
-            'Discover what\'s new\nin tech today',
-            style: TextStyle(
-              fontSize: 28,
-              height: 1.15,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
-              color: AppColors.slate900,
-            ),
-          )),
+              Expanded(
+                child: Text(
+                  'Discover what\'s new\nin tech today',
+                  style: TextStyle(
+                    fontSize: 28,
+                    height: 1.15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                    color: AppColors.slate900,
+                  ),
+                ),
+              ),
               const OwlMascot(size: 72),
             ],
           ),

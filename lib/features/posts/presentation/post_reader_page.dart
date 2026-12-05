@@ -201,7 +201,7 @@ class _PostReaderPageState extends State<PostReaderPage> {
                       // author row
                       Row(
                         children: [
-                          Flexible(
+                          Expanded(
                             child: GestureDetector(
                               onTap: _post.authorId == null
                                   ? null
@@ -271,9 +271,14 @@ class _PostReaderPageState extends State<PostReaderPage> {
                             authorName: _post.authorName,
                             compact: true,
                           ),
-                          const Spacer(),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      // Own row, so the author name gets the full width.
+                      Row(
+                        children: [
                           VoteControl(_post.id),
-                          const SizedBox(width: 6),
+                          const Spacer(),
                           SaveButton(_post.id, size: 22),
                         ],
                       ),

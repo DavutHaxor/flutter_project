@@ -9,6 +9,9 @@ class Comment {
   final String body;
   final DateTime createdAt;
 
+  /// Top-level comment this one replies to; null for top-level comments.
+  final String? parentId;
+
   const Comment({
     required this.id,
     required this.postId,
@@ -16,7 +19,10 @@ class Comment {
     required this.authorName,
     required this.body,
     required this.createdAt,
+    this.parentId,
   });
+
+  bool get isReply => parentId != null;
 
   factory Comment.fromMap(Map<String, dynamic> map) => Comment(
     id: map['id'] as String,
@@ -26,5 +32,6 @@ class Comment {
     body: (map['body'] as String?) ?? '',
     createdAt:
         DateTime.tryParse(map['created_at'] as String? ?? '') ?? DateTime.now(),
+    parentId: map['parent_id'] as String?,
   );
 }
